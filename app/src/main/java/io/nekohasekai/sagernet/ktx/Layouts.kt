@@ -6,8 +6,18 @@ import androidx.recyclerview.widget.RecyclerView
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.ui.MainActivity
 
-class FixedLinearLayoutManager(val recyclerView: RecyclerView) :
+class FixedLinearLayoutManager(
+    val recyclerView: RecyclerView,
+    // Гоппер VPN: главный список листается только под пальцем —
+    // после отпускания стоит на месте, инерции (флинга) нет.
+    private val disableFling: Boolean = false,
+) :
     LinearLayoutManager(recyclerView.context, RecyclerView.VERTICAL, false) {
+
+    override fun fling(velocityX: Int, velocityY: Int): Boolean {
+        if (disableFling) return false
+        return super.fling(velocityX, velocityY)
+    }
 
     override fun onLayoutChildren(recycler: RecyclerView.Recycler?, state: RecyclerView.State?) {
         try {
