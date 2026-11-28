@@ -1793,6 +1793,11 @@ class ConfigurationFragment @JvmOverloads constructor(
                 // балансёр включён.
                 refresh()
                 Balancer.refreshState()
+                // Полоса с карточки сервера снимается: подсветка
+                // взаимоисключающая — либо балансёр, либо сервер.
+                runOnDefaultDispatcher {
+                    ProfileManager.postUpdate(DataStore.selectedProxy)
+                }
             }
         }
 
@@ -1980,7 +1985,10 @@ class ConfigurationFragment @JvmOverloads constructor(
             }
 
             runOnDefaultDispatcher {
-                val selected = (selectedItem?.id ?: DataStore.selectedProxy) == proxyEntity.id
+                // Гоппер VPN: подсветка взаимоисключающая — либо карточка
+                // «Выбери за меня», либо карточка сервера.
+                val selected = !DataStore.balancerActive &&
+                    (selectedItem?.id ?: DataStore.selectedProxy) == proxyEntity.id
                 val started =
                     selected && DataStore.serviceState.started && DataStore.currentProfile == proxyEntity.id
                 onMainDispatcher {
