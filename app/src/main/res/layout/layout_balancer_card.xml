@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?><!--
-  Гоппер VPN: карточка балансировщика — последняя строка аккордеона,
+  Гоппер VPN: карточка «Выбери за меня» — первый элемент аккордеона,
   снаружи всех подписок. Выглядит как карточка сервера: та же форма,
-  скругления и обводка. Слева — зелёная полоса, когда балансировщик
-  включён (держит подключение). Тап включает/выключает слежение.
+  скругления и обводка. Слева — зелёная полоса, когда балансёр включён
+  (подсветка как у выбранного сервера). Тап включает/выключает слежение.
 -->
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -61,11 +61,11 @@
                 android:id="@+id/balancer_status"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="4dp"
-                android:layout_marginTop="4dp"
+                android:paddingStart="4dp"
+                android:paddingTop="4dp"
                 android:textAppearance="?android:attr/textAppearanceSmall"
                 android:textColor="?attr/accentOrTextSecondary"
-                tools:text="@string/balancer_off" />
+                android:text="@string/balancer_off" />
 
         </LinearLayout>
 
