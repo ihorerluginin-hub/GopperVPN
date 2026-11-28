@@ -1504,9 +1504,11 @@ class ConfigurationFragment @JvmOverloads constructor(
             val profileId = row.profileId
             if (profileId == null) {
                 (holder as? AccordionHeaderHolder)?.bind(row.group)
-            } else if (profileId != BALANCER_PROFILE_ID) {
-                // Строка балансёра статична (текст в разметке) и биндинга
-                // не требует — обрабатываем только подписки и серверы.
+            } else if (profileId == BALANCER_PROFILE_ID) {
+                // Текст карточки статичен (в разметке), обновляется только
+                // полоса подсветки включённого балансёра.
+                (holder as? BalancerHolder)?.refresh()
+            } else {
                 val entity = groupData[row.group.id]?.map?.get(profileId)
                 if (entity != null) {
                     (holder as? ConfigurationHolder)?.bind(entity, row.group)
@@ -1768,11 +1770,23 @@ class ConfigurationFragment @JvmOverloads constructor(
      */
     inner class BalancerHolder(val view: View) : RecyclerView.ViewHolder(view) {
 
+        private val activeStrip: View = view.findViewById(R.id.selected_view)
+
         init {
+            refresh()
             view.setOnClickListener {
                 DataStore.balancerActive = !DataStore.balancerActive
+                // Подсветка как у выбранного сервера: полоса слева, пока
+                // балансёр включён.
+                refresh()
                 Balancer.refreshState()
             }
+        }
+
+        /** Полоса подсветки слева — как у выбранного сервера. */
+        fun refresh() {
+            activeStrip.visibility =
+                if (DataStore.balancerActive) View.VISIBLE else View.INVISIBLE
         }
     }
 
@@ -1841,6 +1855,12 @@ class ConfigurationFragment @JvmOverloads constructor(
                             if (DataStore.balancerActive) {
                                 DataStore.balancerActive = false
                                 Balancer.refreshState()
+                                // Полоса подсветки на карточке гаснет.
+                                onMainDispatcher {
+                                    adapter.positionOfBalancer().takeIf { it >= 0 }?.let {
+                                        adapter.notifyItemChanged(it)
+                                    }
+                                }
                             }
                             if (DataStore.serviceState.canStop && reloadAccess.tryLock()) {
                                 SagerNet.reloadService()
