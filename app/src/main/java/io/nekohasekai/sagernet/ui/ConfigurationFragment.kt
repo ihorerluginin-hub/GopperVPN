@@ -1236,7 +1236,14 @@ class ConfigurationFragment @JvmOverloads constructor(
     fun pingAllServers() {
         val label = getString(R.string.ping_all_servers)
         testAllProfiles(label) { tested ->
+            val available = tested.count { it.status == 1 }
             onMainDispatcher {
+                // нижнее уведомление-итог пинга — полезное, возвращено
+                snackbar(
+                    getString(
+                        R.string.ping_all_summary, tested.size, available, tested.size - available
+                    )
+                ).show()
                 // пинг серверов обновился — нижняя панель покажет новые значения
                 (activity as? MainActivity)?.updateStatsBar()
                 updateConnectionUi()
@@ -1256,6 +1263,9 @@ class ConfigurationFragment @JvmOverloads constructor(
         testAllProfiles(label) { tested ->
             val best = tested.filter { it.status == 1 }.minByOrNull { it.ping }
             if (best == null) {
+                onMainDispatcher {
+                    snackbar(R.string.fastest_none).show()
+                }
                 return@testAllProfiles
             }
 
@@ -1272,6 +1282,9 @@ class ConfigurationFragment @JvmOverloads constructor(
             onMainDispatcher {
                 // показываем подписку, в которой оказался самый быстрый сервер
                 adapter.expand(best.groupId)
+                snackbar(
+                    getString(R.string.fastest_switched, best.displayName(), best.ping)
+                ).show()
                 // выбрали другой сервер — нижняя панель покажет новое имя и пинг
                 (activity as? MainActivity)?.updateStatsBar()
                 updateConnectionUi()
