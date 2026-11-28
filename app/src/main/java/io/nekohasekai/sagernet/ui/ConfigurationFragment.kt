@@ -1500,7 +1500,9 @@ class ConfigurationFragment @JvmOverloads constructor(
             if (profileId == null) {
                 (holder as? AccordionHeaderHolder)?.bind(row.group)
             } else if (profileId == BALANCER_PROFILE_ID) {
-                (holder as? BalancerHolder)?.bind()
+                // Текст карточки статичен (в разметке), обновляется только
+                // полоса подсветки включённого балансёра.
+                (holder as? BalancerHolder)?.refresh()
             } else {
                 val entity = groupData[row.group.id]?.map?.get(profileId)
                 if (entity != null) {
@@ -1763,69 +1765,23 @@ class ConfigurationFragment @JvmOverloads constructor(
      */
     inner class BalancerHolder(val view: View) : RecyclerView.ViewHolder(view) {
 
-        val statusText: TextView = view.findViewById(R.id.balancer_status)
-        val activeStrip: View = view.findViewById(R.id.selected_view)
+        private val activeStrip: View = view.findViewById(R.id.selected_view)
 
         init {
+            refresh()
             view.setOnClickListener {
                 DataStore.balancerActive = !DataStore.balancerActive
-                val position = adapter.positionOfBalancer()
-                if (position >= 0) adapter.notifyItemChanged(position)
-                // Механика «Выберите за меня» (GemFloppe): при включении
-                // балансёр сразу проверяет все серверы и берёт рабочий,
-                // дальше поддерживает выбор по кругу.
+                // Подсветка как у выбранного сервера: полоса слева, пока
+                // балансёр включён.
+                refresh()
                 Balancer.refreshState()
             }
         }
 
-        /** Основной сервер — то, что сейчас выбрано (в памяти адаптера). */
-        fun selectedEntity(): ProxyEntity? {
-            val id = DataStore.selectedProxy
-            adapter.groupData.values.forEach { data ->
-                data.map[id]?.let { return it }
-            }
-            return null
-        }
-
-        fun bind() {
-            val context = view.context
-            val active = DataStore.balancerActive
-            activeStrip.visibility = if (active) View.VISIBLE else View.INVISIBLE
-
-            if (!active) {
-                statusText.text = context.getString(R.string.balancer_off)
-                statusText.setTextColor(
-                    context.getColorAttr(android.R.attr.textColorSecondary)
-                )
-                return
-            }
-
-            val main = selectedEntity()
-            when {
-                main == null -> {
-                    statusText.text = context.getString(R.string.balancer_no_main)
-                    statusText.setTextColor(
-                        context.getColorAttr(android.R.attr.textColorSecondary)
-                    )
-                }
-
-                main.status >= 2 -> {
-                    // Основной не прошёл проверку — балансёр не нашёл замену.
-                    statusText.text = context.getString(
-                        R.string.balancer_holding_down, main.displayName()
-                    )
-                    statusText.setTextColor(context.getColour(R.color.material_red_500))
-                }
-
-                else -> {
-                    statusText.text = context.getString(
-                        R.string.balancer_holding, main.displayName()
-                    )
-                    statusText.setTextColor(
-                        context.getColorAttr(android.R.attr.textColorSecondary)
-                    )
-                }
-            }
+        /** Полоса подсветки слева — как у выбранного сервера. */
+        fun refresh() {
+            activeStrip.visibility =
+                if (DataStore.balancerActive) View.VISIBLE else View.INVISIBLE
         }
     }
 
@@ -1894,6 +1850,12 @@ class ConfigurationFragment @JvmOverloads constructor(
                             if (DataStore.balancerActive) {
                                 DataStore.balancerActive = false
                                 Balancer.refreshState()
+                                // Полоса подсветки на карточке гаснет.
+                                onMainDispatcher {
+                                    adapter.positionOfBalancer().takeIf { it >= 0 }?.let {
+                                        adapter.notifyItemChanged(it)
+                                    }
+                                }
                             }
                             if (DataStore.serviceState.canStop && reloadAccess.tryLock()) {
                                 SagerNet.reloadService()
