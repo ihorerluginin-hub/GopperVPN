@@ -591,9 +591,6 @@
 <string name="connection_test_running">A connection test is already running</string>
 <string name="balancer_name">Choose for me</string>
 <string name="balancer_off">It will probe the servers and pick a working one</string>
-<string name="balancer_holding">Holding: %1$s</string>
-<string name="balancer_holding_down">Holding: %1$s · main server unavailable</string>
-<string name="balancer_no_main">No server selected</string>
 
 <!-- NekoBox Fast: link reading -->
 <string name="import_from_qr_image">From QR image</string>
