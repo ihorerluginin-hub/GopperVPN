@@ -60,13 +60,13 @@ dependencies {
     implementation("com.google.android.material:material:1.8.0")
     implementation("com.google.code.gson:gson:2.9.0")
 
-    // NekoBox Fast: was com.github.jenly1314:zxing-lite (QR *scanner*). The scanner
+    // Gopper VPN: was com.github.jenly1314:zxing-lite (QR *scanner*). The scanner
     // needed the camera and pulled in READ_PHONE_STATE / FLASHLIGHT / storage
     // permissions, so it was removed. The plain core library is enough for the
     // "share as QR code" dialog, which only *encodes* codes and never touches hardware.
     implementation("com.google.zxing:core:3.3.3")
 
-    // NekoBox Fast: needed to honour EXIF rotation when reading a QR code from a photo.
+    // Gopper VPN: needed to honour EXIF rotation when reading a QR code from a photo.
     implementation("androidx.exifinterface:exifinterface:1.3.7")
     implementation("com.blacksquircle.ui:editorkit:2.6.0")
     implementation("com.blacksquircle.ui:language-base:2.6.0")

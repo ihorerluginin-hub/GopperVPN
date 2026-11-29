@@ -43,7 +43,7 @@ import (
 	_ "github.com/sagernet/sing-box/transport/v2rayquic"
 )
 
-func nekoboxAndroidInboundRegistry() *inbound.Registry {
+func gopperAndroidInboundRegistry() *inbound.Registry {
 	registry := inbound.NewRegistry()
 
 	tun.RegisterInbound(registry)
@@ -58,7 +58,7 @@ func nekoboxAndroidInboundRegistry() *inbound.Registry {
 	return registry
 }
 
-func nekoboxAndroidOutboundRegistry() *outbound.Registry {
+func gopperAndroidOutboundRegistry() *outbound.Registry {
 	registry := outbound.NewRegistry()
 
 	direct.RegisterOutbound(registry)
@@ -90,7 +90,7 @@ func nekoboxAndroidOutboundRegistry() *outbound.Registry {
 	return registry
 }
 
-func nekoboxAndroidEndpointRegistry() *endpoint.Registry {
+func gopperAndroidEndpointRegistry() *endpoint.Registry {
 	registry := endpoint.NewRegistry()
 
 	wireguard.RegisterEndpoint(registry)
@@ -98,7 +98,7 @@ func nekoboxAndroidEndpointRegistry() *endpoint.Registry {
 	return registry
 }
 
-func nekoboxAndroidDNSTransportRegistry(localTransport LocalDNSTransport) *dns.TransportRegistry {
+func gopperAndroidDNSTransportRegistry(localTransport LocalDNSTransport) *dns.TransportRegistry {
 	registry := dns.NewTransportRegistry()
 
 	transport.RegisterTCP(registry)
@@ -123,7 +123,7 @@ func nekoboxAndroidDNSTransportRegistry(localTransport LocalDNSTransport) *dns.T
 	return registry
 }
 
-func nekoboxAndroidServiceRegistry() *service.Registry {
+func gopperAndroidServiceRegistry() *service.Registry {
 	registry := service.NewRegistry()
 
 	return registry

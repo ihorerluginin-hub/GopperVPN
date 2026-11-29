@@ -507,7 +507,7 @@
 <string name="xtls_flow">Flow (подпротокол VLESS)</string>
 <string name="yes">Да</string>
 
-<!-- NekoBox Fast -->
+<!-- Gopper VPN -->
 <string name="ping_all_servers">Пинг всех</string>
 <string name="fastest_server">Самый быстрый</string>
 <string name="fastest_switched">Выбран самый быстрый сервер: %1$s (%2$d мс)</string>
@@ -517,7 +517,7 @@
 <string name="balancer_name">Выбери за меня</string>
 <string name="balancer_off">Проверит серверы и возьмёт рабочий</string>
 
-<!-- NekoBox Fast: link reading -->
+<!-- Gopper VPN: link reading -->
 <string name="import_from_qr_image">Из QR-кода на фото</string>
 <string name="qr_image_no_code">QR-код на изображении не найден</string>
 

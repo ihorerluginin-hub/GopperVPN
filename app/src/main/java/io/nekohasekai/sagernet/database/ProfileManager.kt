@@ -200,7 +200,7 @@ object ProfileManager {
                     outbound = -2
                 )
             )
-            // NekoBox Fast (variant 3): the bundled geosite database has no top-level
+            // Gopper VPN (variant 3): the bundled geosite database has no top-level
             // "ru" code, so the auto-created "geosite:ru" rule made sing-box fail with
             //   parse rule-set[1]: failed to read geosite code ru : code ru not exists!
             // and the whole VPN service refused to start. The same risk applies to "ir".

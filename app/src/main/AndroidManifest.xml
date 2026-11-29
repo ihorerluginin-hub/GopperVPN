@@ -6,7 +6,7 @@
     <uses-sdk tools:overrideLibrary="com.blacksquircle.ui.editorkit" />
 
     <!--
-        NekoBox Fast: the app must not be able to reach the camera or the phone state.
+        Gopper VPN: the app must not be able to reach the camera or the phone state.
         These markers strip such permissions even if a future dependency re-adds them.
     -->
     <uses-permission
@@ -136,7 +136,7 @@
                 <data android:scheme="socks4" />
                 <data android:scheme="socksa" />
                 <data android:scheme="sock5" />
-                <!-- NekoBox Fast: schemes the parser understands but that were never
+                <!-- Gopper VPN: schemes the parser understands but that were never
                      registered, so tapping such a link did nothing. -->
                 <data android:scheme="socks4a" />
                 <data android:scheme="vmess" />

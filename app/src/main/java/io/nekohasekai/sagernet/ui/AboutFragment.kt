@@ -39,10 +39,8 @@ import org.json.JSONObject
 /**
  * Гоппер VPN: контакты проекта.
  *
- * Раньше весь экран «О приложении» указывал на MatsuriDayo и
- * NekoBoxForAndroid: и проверка обновлений, и пункт «Исходный код», и
- * телеграм-канал обновлений, и страница доната. Для форка это чужие
- * адреса: пользователь уходил за обновлениями в чужой репозиторий.
+ * Все ссылки экрана «О приложении» ведут на этот проект: проверка
+ * обновлений, пункт «Исходный код» и контакт правообладателя.
  */
 private const val GITHUB_REPO = "https://github.com/ihorerluginin-hub/GopperVPN"
 private const val GITHUB_RELEASES = "$GITHUB_REPO/releases"

@@ -419,7 +419,7 @@ class ConfigurationFragment @JvmOverloads constructor(
         }
 
     /**
-     * NekoBox Fast: shared pipeline for "text that contains links" - used by the
+     * Gopper VPN: shared pipeline for "text that contains links" - used by the
      * clipboard import and by the QR-image import.
      */
     private suspend fun handleImportText(text: String) {
@@ -946,7 +946,7 @@ class ConfigurationFragment @JvmOverloads constructor(
     }
 
     /**
-     * NekoBox Fast: runs a URL delay test against **every** profile of **every** group
+     * Gopper VPN: runs a URL delay test against **every** profile of **every** group
      * (i.e. every node of every subscription), then invokes [onFinished] on a background
      * dispatcher with the tested entities.
      */
@@ -1231,7 +1231,7 @@ class ConfigurationFragment @JvmOverloads constructor(
     }
 
     /**
-     * NekoBox Fast: "Ping all" - tests every server of every subscription.
+     * Gopper VPN: "Ping all" - tests every server of every subscription.
      */
     fun pingAllServers() {
         val label = getString(R.string.ping_all_servers)
@@ -1255,7 +1255,7 @@ class ConfigurationFragment @JvmOverloads constructor(
     }
 
     /**
-     * NekoBox Fast: "Fastest" - tests every server of every subscription and switches
+     * Gopper VPN: "Fastest" - tests every server of every subscription and switches
      * to the one with the lowest measured delay.
      */
     fun selectFastestServer() {
@@ -1788,15 +1788,20 @@ class ConfigurationFragment @JvmOverloads constructor(
         init {
             refresh()
             view.setOnClickListener {
-                DataStore.balancerActive = !DataStore.balancerActive
-                // Подсветка как у выбранного сервера: полоса слева, пока
-                // балансёр включён.
+                val enabling = !DataStore.balancerActive
+                DataStore.balancerActive = enabling
                 refresh()
-                Balancer.refreshState()
-                // Полоса с карточки сервера снимается: подсветка
-                // взаимоисключающая — либо балансёр, либо сервер.
+                // При включении — сразу проверяем все серверы и берём лучший
+                // рабочий; при выключении просто останавливаем тикер.
+                Balancer.refreshState(pickBest = enabling)
                 runOnDefaultDispatcher {
                     ProfileManager.postUpdate(DataStore.selectedProxy)
+                    // Конфиг пересобирается с селектором: запасной сервер
+                    // будет поднят заранее, переключение — без рестарта VPN.
+                    if (DataStore.serviceState.canStop && reloadAccess.tryLock()) {
+                        SagerNet.reloadService()
+                        reloadAccess.unlock()
+                    }
                 }
             }
         }
@@ -1967,6 +1972,15 @@ class ConfigurationFragment @JvmOverloads constructor(
             }
 
             removeButton.setOnClickListener {
+                // Гоппер VPN: серверы «Разгруппировано» удаляются насовсем —
+                // без snackbar с «Отменить». Для подписок оставляем обычную
+                // корзину с возможностью вернуть профиль.
+                if (group.ungrouped) {
+                    runOnDefaultDispatcher {
+                        ProfileManager.deleteProfile(group.id, proxyEntity.id)
+                    }
+                    return@setOnClickListener
+                }
                 // Отмену удаления хранит undoManager, ему нужен индекс
                 // строки в общем списке аккордеона.
                 val index = adapter.positionOfProfile(proxyEntity.id)

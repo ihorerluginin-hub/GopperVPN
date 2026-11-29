@@ -65,7 +65,7 @@ fun Project.setupCommon() {
             jvmTarget = JavaVersion.VERSION_1_8.toString()
         }
         lint {
-            // Relaxed for the custom "NekoBox Fast" build: upstream settings make the
+            // Relaxed for the custom "Gopper VPN" build: upstream settings make the
             // release build fail on any lint warning, which is not useful for a fork.
             showAll = true
             checkAllWarnings = false
@@ -202,10 +202,10 @@ fun Project.setupApp() {
                 outputFileName = if (isPreview) {
                     outputFileName.replace(
                         project.name,
-                        "NekoBox-" + requireMetadata().getProperty("PRE_VERSION_NAME")
+                        "GopperVPN-" + requireMetadata().getProperty("PRE_VERSION_NAME")
                     ).replace("-preview", "")
                 } else {
-                    outputFileName.replace(project.name, "NekoBox-$versionName")
+                    outputFileName.replace(project.name, "GopperVPN-$versionName")
                         .replace("-release", "")
                         .replace("-oss", "")
                 }

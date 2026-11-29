@@ -694,7 +694,12 @@ object RawUpdater : GroupUpdater() {
                 })
                 return proxies
             } catch (e: Exception) {
+                // Раньше ошибка молча глоталась и текст проваливался в
+                // parseJSON/parseProxies — пользователь видел «конфиг не
+                // прочитался / нет эдпоинтов» без причины. Для явного
+                // .conf ([Interface]) поднимаем настоящую ошибку.
                 Logs.w(e)
+                throw e
             }
         }
 
@@ -718,7 +723,7 @@ object RawUpdater : GroupUpdater() {
         } catch (ignored: Exception) {
         }
 
-        // NekoBox Fast: some providers wrap the subscription body into an HTML page
+        // Gopper VPN: some providers wrap the subscription body into an HTML page
         // (or HTML-escape the links). Strip the markup and try once more.
         if (depth < 2 && looksLikeHtml(text)) {
             val cleaned = unescapeHtml(stripHtml(text))

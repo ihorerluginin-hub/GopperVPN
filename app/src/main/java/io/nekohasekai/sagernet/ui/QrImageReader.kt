@@ -15,7 +15,7 @@ import com.google.zxing.RGBLuminanceSource
 import com.google.zxing.common.HybridBinarizer
 
 /**
- * NekoBox Fast: reads a link out of a QR code stored in a **picture**.
+ * Gopper VPN: reads a link out of a QR code stored in a **picture**.
  *
  * The camera based scanner was removed (it required the CAMERA permission), but
  * zxing's *decoder* is pure Java and needs no hardware at all - so a screenshot,

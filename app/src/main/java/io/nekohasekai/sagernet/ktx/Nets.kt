@@ -76,4 +76,4 @@ fun mkPort(): Int {
     return port
 }
 
-const val USER_AGENT = "NekoBox/Android/" + BuildConfig.VERSION_NAME + " (Prefer ClashMeta Format)"
+const val USER_AGENT = "GopperVPN/Android/" + BuildConfig.VERSION_NAME + " (Prefer ClashMeta Format)"
