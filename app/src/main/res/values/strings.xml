@@ -86,6 +86,14 @@
     <string name="connection_test_error_status_code">Error code: #%d</string>
     <string name="cag_dns">DNS Settings</string>
     <string name="remote_dns">Remote DNS</string>
+    <string name="dns_auto">Automatic DNS</string>
+    <string name="dns_auto_message">Test resolvers and use a working one</string>
+    <string name="dns_auto_status">Selected resolver</string>
+    <string name="dns_auto_status_unknown">Not checked yet</string>
+    <string name="dns_auto_status_value">Remote: %1$s\nDirect: %2$s</string>
+    <string name="dns_auto_manual">Manual DNS settings</string>
+    <string name="dns_auto_checking">Checking DNS…</string>
+    <string name="dns_auto_checked">DNS checked</string>
     <string name="direct_dns">Direct DNS</string>
     <string name="enable_dns_routing">Enable DNS Routing</string>
     <string name="dns_routing_message">Resolve domains in bypass routes with Direct DNS. Be aware of
@@ -138,6 +146,7 @@
     <string name="metered">Metered Hint</string>
     <string name="metered_summary">Hint system to treat VPN as metered</string>
     <string name="menu_route">Route</string>
+    <string name="split_tunneling">Split tunneling</string>
     <string name="route_add">Create Route</string>
     <string name="delete_route_prompt">Are you sure you want to remove this route?</string>
     <string name="route_name">Route Name</string>
@@ -271,6 +280,10 @@
     <string name="connecting">Connecting…</string>
     <string name="vpn_connected">Connected, tap to check connection</string>
     <string name="not_connected">Not connected</string>
+    <string name="status_card_connected">Connected</string>
+    <string name="status_card_disconnected">Not connected</string>
+    <string name="status_card_no_server">No server selected</string>
+    <string name="status_card_server_ping">%1$s · %2$d ms</string>
     <!-- subscriptions -->
     <string name="subscriptions">Subscriptions</string>
     <string name="cleartext_http_warning">Cleartext HTTP traffic is insecure</string>

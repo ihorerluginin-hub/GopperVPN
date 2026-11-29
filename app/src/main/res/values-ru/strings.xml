@@ -125,6 +125,14 @@
 <string name="direct_boot_aware">Разрешить переключение на экране блокировки</string>
 <string name="direct_boot_aware_summary">Выбранная вами информация профиля будет менее защищена</string>
 <string name="direct_dns">Прямой DNS</string>
+<string name="dns_auto">Автоматический DNS</string>
+<string name="dns_auto_message">Проверяет резолверы и использует рабочий</string>
+<string name="dns_auto_status">Выбранный резолвер</string>
+<string name="dns_auto_status_unknown">Ещё не проверялся</string>
+<string name="dns_auto_status_value">Удалённый: %1$s\nПрямой: %2$s</string>
+<string name="dns_auto_manual">Настройки DNS вручную</string>
+<string name="dns_auto_checking">Проверяем DNS…</string>
+<string name="dns_auto_checked">DNS проверен</string>
 <string name="disable">Отключить</string>
 <string name="dns_hosts">Перезапись домена</string>
 <string name="dns_routing_message">Разрешить домены в обходных маршрутах с помощью Direct DNS. Помните о потенциальных утечках DNS</string>
@@ -251,6 +259,7 @@
 <string name="menu_group">Группы</string>
 <string name="menu_log">Журналы</string>
 <string name="menu_route">Маршруты</string>
+<string name="split_tunneling">Раздельное туннелирование</string>
 <string name="menu_tools">Инструменты</string>
 <string name="menu_traffic">Трафик</string>
 <string name="metered">Подсказка о соединении с лимитным тарифным планом</string>
@@ -299,6 +308,10 @@
 <string name="no_proxies_found_in_subscription">В подписке не найдено прокси-серверов</string>
 <string name="no_statistics">Статистики пока нет</string>
 <string name="not_connected">Не подключен</string>
+<string name="status_card_connected">Подключено</string>
+<string name="status_card_disconnected">Не подключено</string>
+<string name="status_card_no_server">Сервер не выбран</string>
+<string name="status_card_server_ping">%1$s · %2$d мс</string>
 <string name="not_set">Не указано</string>
 <string name="obfs">Obfs</string>
 <string name="obfs_param">Параметры Obfs</string>

@@ -26,6 +26,11 @@
             android:title="@string/menu_route" />
 
         <item
+            android:id="@+id/nav_split_tunnel"
+            android:icon="@drawable/ic_navigation_apps"
+            android:title="@string/split_tunneling" />
+
+        <item
             android:id="@+id/nav_settings"
             android:icon="@drawable/ic_action_settings"
             android:title="@string/settings" />

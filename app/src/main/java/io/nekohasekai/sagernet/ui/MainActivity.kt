@@ -384,6 +384,10 @@ class MainActivity : ThemedActivity(),
         return true
     }
 
+    fun openSplitTunnelSettings() {
+        startActivity(Intent(this, AppManagerActivity::class.java))
+    }
+
     /**
      * Переход к настройкам автообновления подписок.
      *

@@ -35,7 +35,11 @@ open class ToolbarFragment : Fragment {
                 menuInflater.inflate(R.menu.main_gear_menu, menu)
                 activity.refreshGearMenu(menu)
                 setOnMenuItemClickListener { item ->
-                    activity.displayFragmentWithId(item.itemId)
+                    if (item.itemId == R.id.nav_split_tunnel) {
+                        activity.openSplitTunnelSettings()
+                    } else {
+                        activity.displayFragmentWithId(item.itemId)
+                    }
                     true
                 }
             }.show()
