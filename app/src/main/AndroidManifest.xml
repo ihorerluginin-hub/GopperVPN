@@ -150,6 +150,7 @@
                 <data android:scheme="hy2" />
                 <data android:scheme="tuic" />
                 <data android:scheme="anytls" />
+                <data android:scheme="vpn" />
 
             </intent-filter>
 

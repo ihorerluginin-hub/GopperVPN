@@ -95,4 +95,5 @@ dependencies {
 
     // Гоппер VPN: юнит-тесты (только JVM, в APK не попадают).
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }
