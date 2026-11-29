@@ -256,21 +256,13 @@ fun HysteriaBean.buildHysteria1Config(port: Int, cacheFile: (() -> File)?): Stri
     }.toStringPretty()
 }
 
-fun isMultiPort(hyAddr: String): Boolean {
-    if (!hyAddr.contains(":")) return false
-    val p = hyAddr.substringAfterLast(":")
-    if (p.contains("-") || p.contains(",")) return true
-    return false
-}
+fun isMultiPort(hyAddr: String): Boolean =
+    hyAddr.contains(":") && hyAddr.substringAfterLast(":").let { it.contains("-") || it.contains(",") }
 
-fun getFirstPort(portStr: String): Int {
-    return portStr.substringBefore(":").substringBefore(",").toIntOrNull() ?: 443
-}
+fun getFirstPort(portStr: String): Int =
+    portStr.substringBefore(":").substringBefore(",").toIntOrNull() ?: 443
 
-fun HysteriaBean.canUseSingBox(): Boolean {
-    if (protocol != HysteriaBean.PROTOCOL_UDP) return false
-    return true
-}
+fun HysteriaBean.canUseSingBox(): Boolean = protocol == HysteriaBean.PROTOCOL_UDP
 
 fun buildSingBoxOutboundHysteriaBean(bean: HysteriaBean): SingBoxOptions.SingBoxOption {
     return when (bean.protocolVersion) {

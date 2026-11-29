@@ -45,13 +45,9 @@ object Theme {
         context.setTheme(getDialogTheme())
     }
 
-    fun getTheme(): Int {
-        return getTheme(DataStore.appTheme)
-    }
+    fun getTheme(): Int = getTheme(DataStore.appTheme)
 
-    fun getDialogTheme(): Int {
-        return getDialogTheme(DataStore.appTheme)
-    }
+    fun getDialogTheme(): Int = getDialogTheme(DataStore.appTheme)
 
     fun getTheme(theme: Int): Int {
         return when (theme) {

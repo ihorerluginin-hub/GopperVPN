@@ -22,9 +22,7 @@ object NGUtil {
      * @param text
      * @return
      */
-    fun getEditable(text: String): Editable {
-        return Editable.Factory.getInstance().newEditable(text)
-    }
+    fun getEditable(text: String): Editable = Editable.Factory.getInstance().newEditable(text)
 
     /**
      * find value in array position
@@ -156,9 +154,7 @@ object NGUtil {
         }
     }
 
-    fun isPureIpAddress(value: String): Boolean {
-        return (isIpv4Address(value) || isIpv6Address(value))
-    }
+    fun isPureIpAddress(value: String): Boolean = isIpv4Address(value) || isIpv6Address(value)
 
     fun isIpv4Address(value: String): Boolean {
         val regV4 = Regex("^([01]?[0-9]?[0-9]|2[0-4][0-9]|25[0-5])\\.([01]?[0-9]?[0-9]|2[0-4][0-9]|25[0-5])\\.([01]?[0-9]?[0-9]|2[0-4][0-9]|25[0-5])\\.([01]?[0-9]?[0-9]|2[0-4][0-9]|25[0-5])$")

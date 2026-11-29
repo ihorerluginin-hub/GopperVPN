@@ -86,10 +86,7 @@ class GroupSettingsActivity(
         }
     }
 
-    fun needSave(): Boolean {
-        if (!DataStore.dirty) return false
-        return true
-    }
+    fun needSave(): Boolean = DataStore.dirty
 
     fun PreferenceFragmentCompat.createPreferences(
         savedInstanceState: Bundle?,

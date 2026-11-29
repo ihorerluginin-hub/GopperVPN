@@ -6,9 +6,8 @@ import moe.matsuri.nb4a.SingBoxOptions.RuleSet
 object SingBoxOptionsUtil {
 
     fun domainStrategy(tag: String): String {
-        fun auto2(key: String, newS: String): String {
-            return (DataStore.configurationStore.getString(key) ?: "").replace("auto", newS)
-        }
+        fun auto2(key: String, newS: String): String =
+            (DataStore.configurationStore.getString(key) ?: "").replace("auto", newS)
         return when (tag) {
             "dns-remote" -> {
                 auto2("domain_strategy_for_remote", "")

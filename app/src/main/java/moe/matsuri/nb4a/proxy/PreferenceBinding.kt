@@ -23,17 +23,11 @@ class PreferenceBinding(
     var cacheName = fieldName
     var disable = false
 
-    fun readStringFromCache(): String {
-        return DataStore.profileCacheStore.getString(cacheName) ?: ""
-    }
+    fun readStringFromCache(): String = DataStore.profileCacheStore.getString(cacheName) ?: ""
 
-    fun readBoolFromCache(): Boolean {
-        return DataStore.profileCacheStore.getBoolean(cacheName, false)
-    }
+    fun readBoolFromCache(): Boolean = DataStore.profileCacheStore.getBoolean(cacheName, false)
 
-    fun readIntFromCache(): Int {
-        return DataStore.profileCacheStore.getInt(cacheName, 0)
-    }
+    fun readIntFromCache(): Int = DataStore.profileCacheStore.getInt(cacheName, 0)
 
     fun readStringToIntFromCache(): Int {
         val value = DataStore.profileCacheStore.getString(cacheName)?.toIntOrNull() ?: 0

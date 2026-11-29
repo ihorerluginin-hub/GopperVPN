@@ -162,6 +162,16 @@
     </PreferenceCategory>
 
     <PreferenceCategory app:title="@string/cag_dns">
+        <SwitchPreference
+            app:defaultValue="true"
+            app:icon="@drawable/ic_action_dns"
+            app:key="dnsAuto"
+            app:summary="@string/dns_auto_message"
+            app:title="@string/dns_auto" />
+        <Preference
+            app:key="dnsAutoStatus"
+            app:summary="@string/dns_auto_status_unknown"
+            app:title="@string/dns_auto_status" />
         <EditTextPreference
             app:defaultValue="https://dns.google/dns-query"
             app:icon="@drawable/ic_action_dns"
