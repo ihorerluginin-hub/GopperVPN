@@ -101,7 +101,9 @@ class RouteSettingsActivity(
 
     private lateinit var editConfigPreference: EditConfigPreference
 
-    fun needSave(): Boolean = DataStore.dirty
+    fun needSave(): Boolean {
+        return DataStore.dirty
+    }
 
     fun PreferenceFragmentCompat.createPreferences(
         savedInstanceState: Bundle?,
@@ -172,7 +174,9 @@ class RouteSettingsActivity(
         }
     }
 
-    fun displayPreferenceDialog(preference: Preference): Boolean = false
+    fun displayPreferenceDialog(preference: Preference): Boolean {
+        return false
+    }
 
     class UnsavedChangesDialogFragment : AlertDialogFragment<Empty, Empty>() {
         override fun AlertDialog.Builder.prepare(listener: DialogInterface.OnClickListener) {

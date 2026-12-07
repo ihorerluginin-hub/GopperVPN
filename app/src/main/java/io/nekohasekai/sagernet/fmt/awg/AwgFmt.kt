@@ -106,10 +106,57 @@ private fun boolValue(section: Section, key: String): Boolean {
     return raw.equals("true", ignoreCase = true) || raw == "1"
 }
 
+/** Разобранный `host:port`. */
+private data class HostPort(val host: String, val port: Int)
+
+/**
+ * Аккуратно выдёргивает `host:port` из `Endpoint`.
+ *
+ * В отличие от наивного `substringAfterLast(":")`:
+ *  - обрезает пробелы по краям (иначе `1.2.3.4:4500 ` терял пира);
+ *  - требует явный числовой порт в диапазоне 1..65535;
+ *  - снимает квадратные скобки у IPv6 `[::1]:4500`;
+ *  - пропускает пустой host и неразборчивый порт (`?: continue` выше).
+ */
+private fun parseEndpoint(raw: String?): HostPort? {
+    val endpoint = raw?.trim().orEmpty()
+    if (endpoint.isEmpty()) return null
+
+    val lastColon = endpoint.lastIndexOf(':')
+    if (lastColon < 0) return null
+
+    val port = endpoint.substring(lastColon + 1).trim().toIntOrNull() ?: return null
+    if (port !in 1..65535) return null
+
+    var host = endpoint.substring(0, lastColon).trim()
+    // IPv6 в скобках: [::1]:4500 -> ::1
+    if (host.startsWith("[") && host.endsWith("]") && host.length >= 2) {
+        host = host.substring(1, host.length - 1).trim()
+    }
+    if (host.isEmpty()) return null
+    return HostPort(host, port)
+}
+
 /** Есть ли в секции [Interface] хоть один ключ, которого нет в обычном WireGuard. */
 fun isAwgIni(ini: Ini): Boolean {
     val iface = ini["Interface"] ?: return false
     return AWG_MARKER_KEYS.any { lookup(iface, it) != null }
+}
+
+/**
+ * `Section.getAll(key)` в ini4j НЕ гарантирует регистронезависимость.
+ * Обычный `Address`, но ключ `address`, — и `getAll("Address")` отдаёт
+ * пусто, из-за чего конфиг «не читается». Сканируем ключи сами.
+ * Сохраняем многозначность: несколько строк `Address =` + `a,b,c`.
+ */
+private fun getAllIgnoreCase(section: Section, key: String): List<String> {
+    val out = mutableListOf<String>()
+    for (k in section.keys) {
+        if (k.equals(key, ignoreCase = true)) {
+            section.getAll(k)?.let { out.addAll(it) }
+        }
+    }
+    return out
 }
 
 /**
@@ -122,8 +169,8 @@ fun parseAwgConf(conf: String): List<AwgBean> {
     val ini = Ini(StringReader(conf))
     val iface = ini["Interface"] ?: error("Missing 'Interface' selection")
 
-    val addressValues = iface.getAll("Address")
-    if (addressValues.isNullOrEmpty()) error("Empty address in 'Interface' selection")
+    val addressValues = getAllIgnoreCase(iface, "Address")
+    if (addressValues.isEmpty()) error("Empty address in 'Interface' selection")
     val localAddress = addressValues
         .flatMap { it.split(",") }
         .map { it.trim() }
@@ -165,8 +212,10 @@ fun parseAwgConf(conf: String): List<AwgBean> {
 
     val beans = mutableListOf<AwgBean>()
     for (peer in peers) {
-        val endpoint = lookup(peer, "Endpoint")
-        if (endpoint.isNullOrBlank() || !endpoint.contains(":")) continue
+        // Endpoint теперь разбирается аккуратно: пробелы, числовой порт
+        // 1..65535, скобки IPv6. Пир без валидного `Endpoint`/`PublicKey`
+        // всё равно пропускается, но молча теряться он больше не должен.
+        val hostPort = parseEndpoint(lookup(peer, "Endpoint")) ?: continue
 
         // PersistentKeepalive в AWG допускает диапазон «25-30». Бин держит
         // целое, поэтому берём левую границу. Молча выбрасывать нельзя:
@@ -174,12 +223,11 @@ fun parseAwgConf(conf: String): List<AwgBean> {
         val keepalive = lookup(peer, "PersistentKeepalive")
             ?.substringBefore('-')?.trim()?.toIntOrNull() ?: 0
 
-        val peerPort = endpoint.substringAfterLast(":").toIntOrNull() ?: continue
-        val peerKey = lookup(peer, "PublicKey") ?: continue
+        val peerKey = lookup(peer, "PublicKey")?.trim() ?: continue
 
         val bean = AwgBean()
-        bean.serverAddress = endpoint.substringBeforeLast(":")
-        bean.serverPort = peerPort
+        bean.serverAddress = hostPort.host
+        bean.serverPort = hostPort.port
         bean.peerPublicKey = peerKey
         bean.peerPreSharedKey = lookup(peer, "PresharedKey").orEmpty()
         bean.localAddress = localAddress.joinToString("\n")

@@ -303,6 +303,7 @@
 <string name="night_mode">Ночной режим</string>
 <string name="no">Нет</string>
 <string name="no_proxies_found">В ссылке не найдено прокси-серверов</string>
+<string name="subscription_stub_response">Сервер подписки вернул заглушку без рабочих узлов. Проверьте ссылку и активность подписки.</string>
 <string name="no_proxies_found_in_clipboard">В буфере обмена не найдено ни одного прокси</string>
 <string name="no_proxies_found_in_file">В файле не найдено прокси-серверов</string>
 <string name="no_proxies_found_in_subscription">В подписке не найдено прокси-серверов</string>
@@ -472,6 +473,7 @@
 <string name="tun_implementation">Реализация TUN</string>
 <string name="udp_connections">%d UDP-соединений</string>
 <string name="unavailable">Недоступен</string>
+<string name="no_ping">Нет пинга</string>
 <string name="undo">Отменить</string>
 <string name="unsaved_changes_prompt">Есть несохраненные изменения. Сохранить?</string>
 <string name="update_all_subscription">Обновить все подписки</string>

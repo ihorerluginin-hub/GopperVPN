@@ -48,6 +48,9 @@ const val TAG_DIRECT = "direct"
 const val TAG_BYPASS = "bypass"
 const val TAG_BLOCK = "block"
 
+/** Стабильный id селектора балансёра: не зависит от группы выбранного сервера. */
+const val BALANCER_SELECTOR_GROUP_ID = 0L
+
 const val LOCALHOST = "127.0.0.1"
 
 class ConfigBuildResult(
@@ -67,14 +70,49 @@ fun buildConfig(
 
     if (proxy.type == TYPE_CONFIG) {
         val bean = proxy.requireBean() as ConfigBean
+        // Конфиг целиком (sing-box или X-ray) — ядро разбирает его само.
         if (bean.type == 0) {
+            // Раньше здесь всегда отдавался -1L, из-за чего панельные профили
+            // не попадали в селектор и переключение шло полным рестартом.
+            val earlyGroup = SagerDatabase.groupDao.getById(proxy.groupId)
+            val earlyBalancer = !forTest && !forExport && DataStore.balancerActive
+            val earlySelector = !forTest && !forExport &&
+                (earlyGroup?.isSelector == true || earlyBalancer)
+
+            if (!earlySelector) {
+                return ConfigBuildResult(
+                    bean.config,
+                    listOf(),
+                    proxy.id,
+                    mapOf(TAG_PROXY to listOf(proxy)),
+                    mapOf(proxy.id to TAG_PROXY),
+                    -1L
+                )
+            }
+
+            val members = if (earlyBalancer) {
+                SagerDatabase.proxyDao.getAll().sortedBy { it.id }
+            } else {
+                SagerDatabase.proxyDao.getByGroup(earlyGroup!!.id).sortedBy { it.id }
+            }
+            val memberTraffic = LinkedHashMap<String, List<ProxyEntity>>()
+            val memberTags = LinkedHashMap<Long, String>()
+            members.forEachIndexed { index, member ->
+                val tag = if (index == 0) TAG_PROXY else "$TAG_PROXY-${member.id}"
+                memberTraffic[tag] = listOf(member)
+                memberTags[member.id] = tag
+            }
+            if (memberTraffic.isEmpty()) {
+                memberTraffic[TAG_PROXY] = listOf(proxy)
+                memberTags[proxy.id] = TAG_PROXY
+            }
             return ConfigBuildResult(
                 bean.config,
                 listOf(),
-                proxy.id, //
-                mapOf(TAG_PROXY to listOf(proxy)), //
-                mapOf(proxy.id to TAG_PROXY), //
-                -1L
+                proxy.id,
+                memberTraffic,
+                memberTags,
+                if (earlyBalancer) BALANCER_SELECTOR_GROUP_ID else earlyGroup!!.id
             )
         }
     }
@@ -130,15 +168,24 @@ fun buildConfig(
         if (forTest) mapOf() else SagerDatabase.proxyDao.getEntities(extraRules.mapNotNull { rule ->
             rule.outbound.takeIf { it > 0 && it != proxy.id }
         }.toHashSet().toList()).associateBy { it.id }
-    val buildSelector = !forTest && group?.isSelector == true && !forExport
+    val balancerMode = !forTest && !forExport && DataStore.balancerActive
+    val buildSelector = !forTest && !forExport && (group?.isSelector == true || balancerMode)
+    val selectorProfiles = if (balancerMode) {
+        // Гоппер VPN: «Выбери за меня» держит в конфиге все серверы, чтобы
+        // рабочий запасной был уже поднят, а переключение канала шло через
+        // selector.SelectOutbound без перезапуска VPN.
+        SagerDatabase.proxyDao.getAll().sortedBy { it.id }
+    } else if (group?.isSelector == true) {
+        SagerDatabase.proxyDao.getByGroup(group.id).sortedBy { it.id }
+    } else emptyList()
     val userDNSRuleList = mutableListOf<DNSRule_DefaultOptions>()
     val domainListDNSDirectForce = mutableListOf<String>()
     val bypassDNSBeans = hashSetOf<AbstractBean>()
     val isVPN = DataStore.serviceMode == Key.MODE_VPN
     val bind = if (!forTest && DataStore.allowAccess) "0.0.0.0" else LOCALHOST
-    val remoteDns = DataStore.remoteDns.split("\n")
+    val remoteDns = DnsAutoSelector.remote().split("\n")
         .mapNotNull { dns -> dns.trim().takeIf { it.isNotBlank() && !it.startsWith("#") } }
-    val directDNS = DataStore.directDns.split("\n")
+    val directDNS = DnsAutoSelector.direct().split("\n")
         .mapNotNull { dns -> dns.trim().takeIf { it.isNotBlank() && !it.startsWith("#") } }
     val enableDnsRouting = DataStore.enableDnsRouting
     val useFakeDns = DataStore.enableFakeDns && !forTest
@@ -466,10 +513,10 @@ fun buildConfig(
 
         // build outbounds
         if (buildSelector) {
-            val list = group.id.let { SagerDatabase.proxyDao.getByGroup(it) }
-            list.forEach {
+            selectorProfiles.forEach {
                 tagMap[it.id] = buildChain(it.id, it)
             }
+            if (!tagMap.containsKey(proxy.id)) tagMap[proxy.id] = buildChain(proxy.id, proxy)
             outbounds.add(0, Outbound_SelectorOptions().apply {
                 type = "selector"
                 tag = TAG_PROXY
@@ -753,7 +800,9 @@ fun buildConfig(
             proxy.id,
             trafficMap,
             tagMap,
-            if (buildSelector) group.id else -1L
+            if (buildSelector) {
+                if (balancerMode) BALANCER_SELECTOR_GROUP_ID else group?.id ?: -1L
+            } else -1L
         )
     }
 

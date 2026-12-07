@@ -28,7 +28,9 @@ object Plugins {
                 || auth.startsWith(AUTHORITIES_PREFIX_NEKO_EXE)
     }
 
-    fun preferExePrefix(): String = AUTHORITIES_PREFIX_NEKO_EXE
+    fun preferExePrefix(): String {
+        return AUTHORITIES_PREFIX_NEKO_EXE
+    }
 
     fun isUsingMatsuriExe(pluginId: String): Boolean {
         getPlugin(pluginId)?.apply {

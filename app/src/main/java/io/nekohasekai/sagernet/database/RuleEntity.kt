@@ -27,7 +27,9 @@ data class RuleEntity(
     var packages: Set<String> = emptySet(),
 ) : Parcelable {
 
-    fun displayName(): String = name.takeIf { it.isNotBlank() } ?: "Rule $id"
+    fun displayName(): String {
+        return name.takeIf { it.isNotBlank() } ?: "Rule $id"
+    }
 
     fun mkSummary(): String {
         var summary = ""

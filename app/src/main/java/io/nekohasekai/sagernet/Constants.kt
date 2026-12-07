@@ -1,6 +1,6 @@
 package io.nekohasekai.sagernet
 
-const val CONNECTION_TEST_URL = "http://cp.cloudflare.com/"
+const val CONNECTION_TEST_URL = "https://cp.cloudflare.com/"
 
 object Key {
 
@@ -20,6 +20,10 @@ object Key {
 
     const val REMOTE_DNS = "remoteDns"
     const val DIRECT_DNS = "directDns"
+    const val DNS_AUTO = "dnsAuto"
+    const val DNS_AUTO_STATUS = "dnsAutoStatus"
+    const val DNS_AUTO_SELECTED = "dnsAutoSelected"
+    const val DNS_AUTO_CHECKED_AT = "dnsAutoCheckedAt"
     const val ENABLE_DNS_ROUTING = "enableDnsRouting"
     const val ENABLE_FAKEDNS = "enableFakeDns"
 
@@ -149,6 +153,11 @@ object Key {
     const val SUBSCRIPTION_UPDATE = "subscriptionUpdate"
     const val SUBSCRIPTION_UPDATE_WHEN_CONNECTED_ONLY = "subscriptionUpdateWhenConnectedOnly"
     const val SUBSCRIPTION_USER_AGENT = "subscriptionUserAgent"
+    const val SUBSCRIPTION_HWID = "subscriptionHwid"
+
+    /** Amnezia Premium: постоянный id установки для шлюза. */
+    const val AMNEZIA_INSTALLATION_UUID = "amneziaInstallationUuid"
+
     const val SUBSCRIPTION_AUTO_UPDATE = "subscriptionAutoUpdate"
     const val SUBSCRIPTION_AUTO_UPDATE_DELAY_HOURS = "subscriptionAutoUpdateDelayHours"
     const val SUBSCRIPTION_GLOBAL_AUTO_UPDATE = "subscriptionGlobalAutoUpdate"

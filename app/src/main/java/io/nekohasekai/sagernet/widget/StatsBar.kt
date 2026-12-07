@@ -173,6 +173,11 @@ class StatsBar @JvmOverloads constructor(
                 val elapsed = activity.urlTest()
                 onMainDispatcher {
                     isEnabled = true
+                    if (elapsed < 0) {
+                        // Туннель не ответил — не показываем «-1 мс».
+                        setStatus(app.getText(R.string.no_ping))
+                        return@onMainDispatcher
+                    }
                     setStatus(
                         if (name.isNotBlank()) {
                             app.getString(R.string.server_name_ping, name, elapsed)

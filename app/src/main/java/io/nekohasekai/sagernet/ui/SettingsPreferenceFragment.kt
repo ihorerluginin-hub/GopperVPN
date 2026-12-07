@@ -16,6 +16,7 @@ import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.bg.SubscriptionUpdater
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.preference.EditTextPreferenceModifiers
+import io.nekohasekai.sagernet.fmt.DnsAutoSelector
 import io.nekohasekai.sagernet.ktx.*
 import io.nekohasekai.sagernet.utils.Theme
 import moe.matsuri.nb4a.ui.*
@@ -118,7 +119,52 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
 
         val remoteDns = findPreference<EditTextPreference>(Key.REMOTE_DNS)!!
         val directDns = findPreference<EditTextPreference>(Key.DIRECT_DNS)!!
+        val dnsAuto = findPreference<SwitchPreference>(Key.DNS_AUTO)!!
+        val dnsAutoStatus = findPreference<Preference>(Key.DNS_AUTO_STATUS)!!
         val enableDnsRouting = findPreference<SwitchPreference>(Key.ENABLE_DNS_ROUTING)!!
+
+        fun updateDnsAutoUi() {
+            val auto = dnsAuto.isChecked
+            remoteDns.isEnabled = !auto
+            directDns.isEnabled = !auto
+            dnsAutoStatus.isEnabled = auto
+            dnsAutoStatus.summary = if (auto) {
+                getString(R.string.dns_auto_status_value, DnsAutoSelector.remote(), DnsAutoSelector.direct())
+            } else {
+                getString(R.string.dns_auto_manual)
+            }
+        }
+
+        dnsAuto.setOnPreferenceChangeListener { _, newValue ->
+            DataStore.dnsAuto = newValue as Boolean
+            updateDnsAutoUi()
+            needReload()
+            runOnDefaultDispatcher {
+                DnsAutoSelector.refresh(force = true)
+                runOnMainDispatcher { updateDnsAutoUi() }
+            }
+            true
+        }
+
+        dnsAutoStatus.setOnPreferenceClickListener {
+            context ?: return@setOnPreferenceClickListener false
+            Toast.makeText(context, R.string.dns_auto_checking, Toast.LENGTH_SHORT).show()
+            runOnDefaultDispatcher {
+                DnsAutoSelector.refresh(force = true)
+                runOnMainDispatcher {
+                    context ?: return@runOnMainDispatcher
+                    updateDnsAutoUi()
+                    Toast.makeText(context, R.string.dns_auto_checked, Toast.LENGTH_SHORT).show()
+                }
+            }
+            true
+        }
+
+        updateDnsAutoUi()
+        runOnDefaultDispatcher {
+            DnsAutoSelector.refresh()
+            runOnMainDispatcher { updateDnsAutoUi() }
+        }
         val enableFakeDns = findPreference<SwitchPreference>(Key.ENABLE_FAKEDNS)!!
 
         val logLevel = findPreference<LongClickListPreference>(Key.LOG_LEVEL)!!

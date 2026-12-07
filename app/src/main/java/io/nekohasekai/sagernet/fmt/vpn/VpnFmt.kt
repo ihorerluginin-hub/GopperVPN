@@ -1,10 +1,12 @@
 package io.nekohasekai.sagernet.fmt.vpn
 
+import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.fmt.AbstractBean
 import io.nekohasekai.sagernet.fmt.DnsProbe
 import io.nekohasekai.sagernet.fmt.awg.isAwgIni
 import io.nekohasekai.sagernet.fmt.awg.parseAwgConf
 import io.nekohasekai.sagernet.group.RawUpdater
+import libcore.Libcore
 import moe.matsuri.nb4a.utils.Util
 import org.ini4j.Ini
 import org.json.JSONArray
@@ -30,6 +32,19 @@ object VpnFmt {
         val name: String?,
     )
 
+    /**
+     * Amnezia Premium: в ключе нет готового конфига, только api_key.
+     * Проверка чисто локальная — без сети, поэтому годится и для тестов.
+     */
+    fun isPremiumLink(link: String): Boolean {
+        if (!link.startsWith("vpn://")) return false
+        val encoded = link.removePrefix("vpn://").substringBefore('#').filter { !it.isWhitespace() }
+        if (encoded.isBlank()) return false
+        val text = runCatching { decodeToText(decodeBase64Url(encoded)) }.getOrNull() ?: return false
+        if (!text.trimStart().startsWith("{")) return false
+        return runCatching { isPremiumRoot(JSONObject(text)) }.getOrDefault(false)
+    }
+
     fun parseVpn(link: String): List<AbstractBean> {
         val body = link.removePrefix("vpn://")
         val nameFromFragment = if ('#' in body) {
@@ -50,7 +65,13 @@ object VpnFmt {
         } else {
             listOf(ConfigCandidate(text, false, null))
         }
-        if (candidates.isEmpty()) error("No WireGuard/AWG config in vpn:// link")
+        if (candidates.isEmpty()) {
+            // Amnezia Premium: в ключе только api_key, конфиг выдаёт шлюз.
+            if (text.trimStart().startsWith("{") && isPremiumRoot(JSONObject(text))) {
+                return parsePremium(link, rootName)
+            }
+            error("No WireGuard/AWG config in vpn:// link")
+        }
 
         val result = mutableListOf<AbstractBean>()
         for (candidate in candidates) {
@@ -66,6 +87,86 @@ object VpnFmt {
             }
         }
         return result
+    }
+
+    /**
+     * Amnezia Premium: ключ подписки, внутри только api_key. Готовый
+     * AWG-конфиг выдаёт шлюз Amnezia, поэтому здесь один сетевой запрос.
+     *
+     * Вызывается только с фонового потока (импорт/обновление подписки).
+     */
+    private fun parsePremium(link: String, rootName: String?): List<AbstractBean> {
+        val beans = premiumBeans(link)
+        val name = rootName?.takeIf { it.isNotBlank() } ?: "Amnezia Premium"
+        return beans.map { it.clone().apply { this.name = name } }
+    }
+
+    // Разбор одной и той же ссылки идёт по нескольким путям (base64 и
+    // сырой текст), а шлюз на повторный запрос может ответить ошибкой.
+    // Короткий кэш убирает лишние запросы и не даёт затереть результат.
+    private val premiumCache = LinkedHashMap<String, Pair<Long, List<AbstractBean>>>()
+    private const val PREMIUM_CACHE_TTL_MS = 60_000L
+
+    @Synchronized
+    private fun premiumBeans(link: String): List<AbstractBean> {
+        val now = System.currentTimeMillis()
+        premiumCache[link]?.let { (at, beans) ->
+            if (now - at < PREMIUM_CACHE_TTL_MS) return beans
+            premiumCache.remove(link)
+        }
+        val conf = try {
+            Libcore.premiumConfig(link, premiumInstallationUuid())
+        } catch (e: Exception) {
+            throw premiumError(e)
+        }
+        val beans = parseAwgConf(conf)
+        premiumCache.clear()
+        premiumCache[link] = now to beans
+        return beans
+    }
+
+    /**
+     * Шлюз отвечает английскими формулировками. Переводим самые частые
+     * случаи в понятный текст, остальное отдаём как есть.
+     */
+    private fun premiumError(e: Exception): Exception {
+        val message = e.message.orEmpty()
+        val text = when {
+            message.contains("limit of allowable configurations", ignoreCase = true) ->
+                "Amnezia: лимит устройств исчерпан. Отключи лишнее устройство " +
+                        "в приложении Amnezia (вход по тому же аккаунту) и повтори импорт."
+
+            message.contains("subscription", ignoreCase = true) &&
+                    message.contains("expired", ignoreCase = true) ->
+                "Amnezia: подписка неактивна или истекла."
+
+            message.contains("timeout", ignoreCase = true) ||
+                    message.contains("deadline", ignoreCase = true) ->
+                "Amnezia: сервер не ответил вовремя. Проверь интернет и повтори."
+
+            message.contains("no such host", ignoreCase = true) ||
+                    message.contains("connection", ignoreCase = true) ->
+                "Amnezia: не удалось связаться с сервером. Проверь интернет и повтори."
+
+            else -> "Amnezia: $message"
+        }
+        return IllegalStateException(text, e)
+    }
+
+    private fun isPremiumRoot(root: JSONObject): Boolean {
+        val api = root.optJSONObject("api_config") ?: return false
+        val type = api.optString("service_type")
+        if (type != "amnezia-premium" && type != "external-premium") return false
+        return root.optJSONObject("auth_data")?.optString("api_key").orEmpty().isNotBlank()
+    }
+
+    /** Постоянный id установки: шлюз обновляет по нему тот же слот. */
+    private fun premiumInstallationUuid(): String {
+        val saved = DataStore.amneziaInstallationUuid
+        if (saved.isNotBlank()) return saved
+        val uuid = java.util.UUID.randomUUID().toString()
+        DataStore.amneziaInstallationUuid = uuid
+        return uuid
     }
 
     /** BASE64URL/BASE64, с или без padding — без android.util.Base64. */

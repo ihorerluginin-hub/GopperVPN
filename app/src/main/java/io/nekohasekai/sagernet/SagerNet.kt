@@ -20,6 +20,7 @@ import go.Seq
 import io.nekohasekai.sagernet.bg.Balancer
 import io.nekohasekai.sagernet.bg.SagerConnection
 import io.nekohasekai.sagernet.database.DataStore
+import io.nekohasekai.sagernet.fmt.DnsAutoSelector
 import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.ktx.isOss
 import io.nekohasekai.sagernet.ktx.isPreview
@@ -59,6 +60,7 @@ class SagerNet : Application(),
 
         if (isMainProcess || isBgProcess) {
             externalAssets.mkdirs()
+            System.loadLibrary("gojni")
             Seq.setContext(this)
             Libcore.initCore(
                 process,
@@ -85,9 +87,17 @@ class SagerNet : Application(),
             runOnDefaultDispatcher {
                 DefaultNetworkListener.start(this) {
                     underlyingNetwork = it
+                    // Сеть сменилась — прежний резолвер мог стать недоступным.
+                    if (it != null && DataStore.dnsAuto) {
+                        runOnDefaultDispatcher { DnsAutoSelector.refresh(force = true) }
+                    }
                 }
 
                 updateNotificationChannels()
+
+                // Гоппер VPN: раньше всего проверяем DNS, чтобы endpoint-ы
+                // доменов (включая AWG) не падали на exchange4/6 EOF.
+                if (DataStore.dnsAuto) DnsAutoSelector.refresh()
 
                 // Гоппер VPN: если балансёр был включён до перезапуска —
                 // возобновляем его тикер.

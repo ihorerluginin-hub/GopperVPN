@@ -693,14 +693,24 @@ class ConfigurationFragment @JvmOverloads constructor(
                     }
 
                     1 -> {
-                        profileStatusText = getString(R.string.available, profile.ping)
-                        profileStatusColor = context.getColour(R.color.material_green_500)
+                        if (profile.ping > 0) {
+                            profileStatusText = getString(R.string.available, profile.ping)
+                            profileStatusColor = context.getColour(R.color.material_green_500)
+                        } else {
+                            profileStatusText = getString(R.string.no_ping)
+                            profileStatusColor = context.getColour(R.color.material_red_500)
+                        }
                     }
 
                     2 -> {
-                        // Сервер не ответил — всегда «Недоступен», без
-                        // технических подробностей в диалоге проверки.
-                        profileStatusText = getString(R.string.unavailable)
+                        // Сервер не ответил: если ядро вернуло «нет пинга» —
+                        // так и пишем, иначе общее «Недоступен».
+                        profileStatusText =
+                            if (profile.error == getString(R.string.no_ping)) {
+                                getString(R.string.no_ping)
+                            } else {
+                                getString(R.string.unavailable)
+                            }
                         profileStatusColor = context.getColour(R.color.material_red_500)
                     }
 
@@ -897,8 +907,16 @@ class ConfigurationFragment @JvmOverloads constructor(
 
                         try {
                             val result = urlTest.doTest(profile)
-                            profile.status = 1
-                            profile.ping = result
+                            if (result < 0) {
+                                // Ядро вернуло -1: туннель не ответил.
+                                profile.status = 2
+                                profile.ping = 0
+                                profile.error = getString(R.string.no_ping)
+                            } else {
+                                profile.status = 1
+                                profile.ping = result
+                                profile.error = null
+                            }
                         } catch (e: PluginManager.PluginNotFoundException) {
                             profile.status = 2
                             profile.error = e.readableMessage
@@ -981,8 +999,16 @@ class ConfigurationFragment @JvmOverloads constructor(
                         val profile = profiles.poll() ?: break
                         profile.status = 0
                         try {
-                            profile.ping = urlTest.doTest(profile)
-                            profile.status = 1
+                            val result = urlTest.doTest(profile)
+                            if (result < 0) {
+                                profile.status = 2
+                                profile.ping = 0
+                                profile.error = getString(R.string.no_ping)
+                            } else {
+                                profile.ping = result
+                                profile.status = 1
+                                profile.error = null
+                            }
                         } catch (e: PluginManager.PluginNotFoundException) {
                             profile.status = 2
                             profile.error = e.readableMessage
@@ -1944,9 +1970,13 @@ class ConfigurationFragment @JvmOverloads constructor(
                 } else {
                     profileStatus.text = ""
                 }
-            } else if (proxyEntity.status == 1) {
+            } else if (proxyEntity.status == 1 && proxyEntity.ping > 0) {
                 profileStatus.text = getString(R.string.available, proxyEntity.ping)
                 profileStatus.setTextColor(requireContext().getColour(R.color.material_green_500))
+            } else if (proxyEntity.status == 1 || proxyEntity.error == getString(R.string.no_ping)) {
+                // Туннель не ответил: честная надпись «Нет пинга».
+                profileStatus.setTextColor(requireContext().getColour(R.color.material_red_500))
+                profileStatus.text = getString(R.string.no_ping)
             } else {
                 // Не ответил на проверку — «Недоступен», без технических
                 // подробностей на карточке (они остаются по тапу).

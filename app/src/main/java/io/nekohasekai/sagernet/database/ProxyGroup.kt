@@ -84,7 +84,9 @@ data class ProxyGroup(
         }
     }
 
-    fun displayName(): String = name.takeIf { !it.isNullOrBlank() } ?: app.getString(R.string.group_default)
+    fun displayName(): String {
+        return name.takeIf { !it.isNullOrBlank() } ?: app.getString(R.string.group_default)
+    }
 
     @androidx.room.Dao
     interface Dao {

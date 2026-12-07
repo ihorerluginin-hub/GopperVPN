@@ -21,12 +21,14 @@ import io.nekohasekai.sagernet.plugin.PluginManager
 import kotlinx.coroutines.*
 import libcore.BoxInstance
 import libcore.Libcore
-import moe.matsuri.nb4a.net.LocalResolverImpl
 import java.io.File
 
 abstract class BoxInstance(
     val profile: ProxyEntity
 ) : AbstractInstance {
+
+    /** true только для реального VPN-инстанса (не для тестового слота). */
+    open val mainInstance: Boolean get() = false
 
     lateinit var config: ConfigBuildResult
     lateinit var box: BoxInstance
@@ -45,11 +47,26 @@ abstract class BoxInstance(
     }
 
     protected open fun buildConfig() {
+        // ConfigBuilder считает топологию (trafficMap, selector, теги),
+        // XrayConfigBuilder рендерит её в JSON для Xray-ядра.
         config = buildConfig(profile)
+        config.config = try {
+            io.nekohasekai.sagernet.fmt.xray.XrayConfigBuilder.build(
+                profile,
+                config,
+                mtu = DataStore.mtu
+            )
+        } catch (e: UnsupportedOperationException) {
+            // Неподдерживаемый протокол — явная ошибка вместо тихого direct.
+            throw IllegalStateException(
+                "Этот профиль не поддерживается Xray-ядром: ${e.message}", e
+            )
+        }
     }
 
     protected open suspend fun loadConfig() {
-        box = Libcore.newSingBoxInstance(config.config, LocalResolverImpl)
+        // mainInstance отличает VPN-инстанс от тестового слота пинга.
+        box = Libcore.newSingBoxInstance(config.config, mainInstance)
     }
 
     open suspend fun init() {

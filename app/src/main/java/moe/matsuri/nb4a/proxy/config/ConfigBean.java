@@ -16,6 +16,8 @@ public class ConfigBean extends InternalBean {
 
     public Integer type; // 0=config 1=outbound
     public String config;
+    /** true = конфиг для X-ray core (а не sing-box). Старым профилям ставится false. */
+    public boolean xray;
 
     @Override
     public void initializeDefaultValues() {
@@ -26,10 +28,11 @@ public class ConfigBean extends InternalBean {
 
     @Override
     public void serialize(ByteBufferOutput output) {
-        output.writeInt(0);
+        output.writeInt(1);
         super.serialize(output);
         output.writeInt(type);
         output.writeString(config);
+        output.writeBoolean(xray);
     }
 
     @Override
@@ -38,6 +41,7 @@ public class ConfigBean extends InternalBean {
         super.deserialize(input);
         type = input.readInt();
         config = input.readString();
+        xray = version >= 1 && input.readBoolean();
     }
 
     @Override
@@ -50,6 +54,7 @@ public class ConfigBean extends InternalBean {
     }
 
     public String displayType() {
+        if (xray) return "Xray";
         if (type != null && type == 1 && JavaUtil.isNotBlank(config)) {
             try {
                 JsonObject json = JavaUtil.gson.fromJson(config, JsonObject.class);

@@ -201,14 +201,19 @@ class BaseService {
         }
 
         fun canReloadSelector(): Boolean {
-            if ((data.proxy?.config?.selectorGroupId ?: -1L) < 0) return false
+            if ((data.proxy?.config?.selectorGroupId ?: -1L) < 0) {
+                Logs.d("reload: no selector in running config")
+                return false
+            }
             val ent = SagerDatabase.proxyDao.getById(DataStore.selectedProxy) ?: return false
             val tmpBox = ProxyInstance(ent)
             tmpBox.buildConfigTmp()
-            if (tmpBox.lastSelectorGroupId == data.proxy?.lastSelectorGroupId) {
-                return true
-            }
-            return false
+            val same = tmpBox.lastSelectorGroupId == data.proxy?.lastSelectorGroupId
+            Logs.d(
+                "reload: selectorGroupId running=${data.proxy?.lastSelectorGroupId} " +
+                    "new=${tmpBox.lastSelectorGroupId} same=$same"
+            )
+            return same
         }
 
         suspend fun startProcesses() {

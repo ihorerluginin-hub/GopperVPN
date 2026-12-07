@@ -112,4 +112,46 @@ class VpnFmtTest {
         assertEquals(1, beans.size)
         assertEquals("9.9.9.9", beans[0].serverAddress)
     }
+
+    /**
+     * Ключ Amnezia Premium: внутри только api_key, готового конфига нет.
+     * Разбор должен распознать его как премиум и не падать на «нет конфига».
+     */
+    @Test fun recognizesAmneziaPremiumKey() {
+        val key = premiumKeyJson("amnezia-premium")
+        val link = "vpn://" + qCompress(key)
+        assertTrue(VpnFmt.isPremiumLink(link))
+    }
+
+    @Test fun plainProfileIsNotPremiumKey() {
+        val conf = "[Interface]\nAddress = 10.0.0.2/32\nPrivateKey = priv\n"
+        val link = "vpn://" + qCompress(profile(conf, "awg"))
+        assertFalse(VpnFmt.isPremiumLink(link))
+    }
+
+    @Test fun premiumJsonWithoutApiKeyIsNotPremium() {
+        val root = org.json.JSONObject()
+            .put("description", "Amnezia Premium")
+            .put("config_version", 2)
+            .put("api_config", org.json.JSONObject().put("service_type", "amnezia-premium"))
+            .put("auth_data", org.json.JSONObject())
+        assertFalse(VpnFmt.isPremiumLink("vpn://" + qCompress(root.toString())))
+    }
+
+    @Test fun ordinaryServiceTypeIsNotPremium() {
+        assertFalse(VpnFmt.isPremiumLink("vpn://" + qCompress(premiumKeyJson("amnezia-free"))))
+    }
+
+    private fun premiumKeyJson(serviceType: String): String = org.json.JSONObject()
+        .put("name", "Amnezia Premium")
+        .put("description", "Amnezia Premium")
+        .put("config_version", 2)
+        .put(
+            "api_config", org.json.JSONObject()
+                .put("service_type", serviceType)
+                .put("service_protocol", "awg")
+                .put("user_country_code", "ru")
+        )
+        .put("auth_data", org.json.JSONObject().put("api_key", "test.api.key"))
+        .toString()
 }

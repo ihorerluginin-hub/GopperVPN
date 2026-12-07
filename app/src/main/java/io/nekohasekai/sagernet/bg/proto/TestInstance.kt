@@ -10,7 +10,6 @@ import io.nekohasekai.sagernet.ktx.tryResume
 import io.nekohasekai.sagernet.ktx.tryResumeWithException
 import kotlinx.coroutines.delay
 import libcore.Libcore
-import moe.matsuri.nb4a.net.LocalResolverImpl
 import kotlin.coroutines.suspendCoroutine
 
 class TestInstance(profile: ProxyEntity, val link: String, private val timeout: Int) :
@@ -45,9 +44,10 @@ class TestInstance(profile: ProxyEntity, val link: String, private val timeout: 
     }
 
     override suspend fun loadConfig() {
-        // don't call destroyAllJsi here
-        if (BuildConfig.DEBUG) Logs.d(config.config)
-        box = Libcore.newSingBoxInstance(config.config, LocalResolverImpl)
+        // Пинг идёт через слот живого ядра: нужен только фрагмент аутбаундов.
+        val slotConfig = io.nekohasekai.sagernet.fmt.xray.XrayConfigBuilder.buildSlot(profile)
+        if (BuildConfig.DEBUG) Logs.d(slotConfig)
+        box = Libcore.newSingBoxInstance(slotConfig)
     }
 
 }

@@ -377,6 +377,7 @@ class MainActivity : ThemedActivity(),
             R.id.nav_traffic -> displayFragment(WebviewFragment())
             R.id.nav_tools -> displayFragment(ToolsFragment())
             R.id.nav_about -> displayFragment(AboutFragment())
+            R.id.nav_logs -> displayFragment(LogcatFragment())
 
             else -> return false
         }

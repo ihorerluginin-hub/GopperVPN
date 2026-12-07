@@ -1,6 +1,8 @@
 package io.nekohasekai.sagernet.group
 
 import android.annotation.SuppressLint
+import android.os.Build
+
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.database.*
 import io.nekohasekai.sagernet.fmt.AbstractBean
@@ -19,7 +21,9 @@ import io.nekohasekai.sagernet.fmt.v2ray.StandardV2RayBean
 import io.nekohasekai.sagernet.fmt.v2ray.VMessBean
 import io.nekohasekai.sagernet.fmt.v2ray.isTLS
 import io.nekohasekai.sagernet.fmt.v2ray.setTLS
+import io.nekohasekai.sagernet.fmt.vpn.VpnFmt
 import io.nekohasekai.sagernet.fmt.wireguard.WireGuardBean
+
 import io.nekohasekai.sagernet.ktx.*
 import libcore.Libcore
 import moe.matsuri.nb4a.Protocols
@@ -34,6 +38,10 @@ import org.yaml.snakeyaml.TypeDescription
 import org.yaml.snakeyaml.Yaml
 import org.yaml.snakeyaml.error.YAMLException
 import java.io.StringReader
+import java.security.SecureRandom
+import java.util.Locale
+
+
 import androidx.core.net.toUri
 
 @Suppress("EXPERIMENTAL_API_USAGE")
@@ -57,8 +65,16 @@ object RawUpdater : GroupUpdater() {
             proxies = contentText?.let { parseRaw(contentText) }
                 ?: error(app.getString(R.string.no_proxies_found_in_subscription))
         } else {
+            // Новые параметры INSY: панель узнаёт постоянного клиента по hwid.
+            var hwid = DataStore.subscriptionHwid
+            if (hwid.isBlank()) {
+                val bytes = ByteArray(8)
+                SecureRandom().nextBytes(bytes)
+                hwid = bytes.joinToString("") { "%02x".format(it) }
+                DataStore.subscriptionHwid = hwid
+            }
 
-            val response = Libcore.newHttpClient().apply {
+            fun fetch(userAgent: String) = Libcore.newHttpClient().apply {
                 trySocks5(DataStore.mixedPort)
                 tryH3Direct()
                 when (DataStore.appTLSVersion) {
@@ -69,10 +85,41 @@ object RawUpdater : GroupUpdater() {
                     allowInsecure()
                 }
                 setURL(subscription.link)
-                setUserAgent(subscription.customUserAgent.takeIf { it.isNotBlank() } ?: USER_AGENT)
+                setUserAgent(userAgent)
+                setHeader("x-hwid", hwid)
+                setHeader("X-Device-ID", hwid)
+                setHeader("x-device-os", "Android")
+                setHeader("x-ver-os", Build.VERSION.RELEASE)
+                setHeader("x-device-model", Build.MODEL)
+                setHeader("x-device-locale", Locale.getDefault().language.take(2).ifBlank { "en" })
+                setHeader("accept-encoding", "identity")
             }.execute()
-            proxies = parseRaw(Util.getStringBox(response.contentString))
-                ?: error(app.getString(R.string.no_proxies_found))
+
+            val defaultUserAgent =
+                if (link.startsWith("vpn://")) AMNEZIA_USER_AGENT else USER_AGENT
+            var userAgent = subscription.customUserAgent.takeIf { it.isNotBlank() }
+                ?: defaultUserAgent
+            var response = fetch(userAgent)
+            var content = Util.getStringBox(response.contentString)
+
+            // Подписка может содержать конфиги Amnezia в формате vpn://.
+            // Такие подписки сервис отдаёт только под их собственным UA.
+            if (userAgent != AMNEZIA_USER_AGENT) {
+                val decoded = runCatching { content.decodeBase64UrlSafe() }.getOrDefault(content)
+                if (decoded.contains("vpn://")) {
+                    userAgent = AMNEZIA_USER_AGENT
+                    subscription.customUserAgent = AMNEZIA_USER_AGENT
+                    response = fetch(userAgent)
+                    content = Util.getStringBox(response.contentString)
+                }
+            }
+
+            val decodedContent = runCatching { content.decodeBase64UrlSafe() }.getOrDefault(content)
+            if (decodedContent.contains("App not supported") || decodedContent.contains("0.0.0.0:1")) {
+                error(app.getString(R.string.subscription_stub_response))
+            }
+
+            proxies = parseRaw(content) ?: error(app.getString(R.string.no_proxies_found))
 
             subscription.subscriptionUserinfo =
                 Util.getStringBox(response.getHeader("Subscription-Userinfo"))
@@ -229,6 +276,14 @@ object RawUpdater : GroupUpdater() {
     suspend fun parseRaw(text: String, fileName: String = "", depth: Int = 0): List<AbstractBean>? {
 
         val proxies = mutableListOf<AbstractBean>()
+
+        // Amnezia Premium: ключ `vpn://` без конфига. Разбираем напрямую —
+        // иначе текст пройдёт через несколько путей и шлюз получит лишний
+        // запрос, ответ которого может затереть уже полученный результат.
+        val trimmed = text.trim()
+        if (trimmed.startsWith("vpn://") && VpnFmt.isPremiumLink(trimmed)) {
+            return VpnFmt.parseVpn(trimmed)
+        }
 
         if (text.contains("proxies:")) {
 
@@ -820,6 +875,18 @@ object RawUpdater : GroupUpdater() {
                 }
 
                 json.has("outbounds") -> {
+                    // Панель отдаёт Xray-конфиг (у аутбаундов "protocol" вместо "type").
+                    // Сохраняем его целиком и гоним через лёгкий X-ray core.
+                    if (io.nekohasekai.sagernet.fmt.xray.XrayConfigBuilder.isXrayConfig(json)) {
+                        return listOf(ConfigBean().applyDefaultValues().apply {
+                            type = 0
+                            xray = true
+                            config = json.toStringPretty()
+                            name = json.getStr("remarks")
+                                ?: json.getStr("remark")
+                                ?: json.getStr("tag")
+                        })
+                    }
                     return json.getJSONArray("outbounds")
                         .filterIsInstance<JSONObject>()
                         .mapNotNull {

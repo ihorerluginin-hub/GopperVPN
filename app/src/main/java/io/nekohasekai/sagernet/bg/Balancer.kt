@@ -1,5 +1,6 @@
 package io.nekohasekai.sagernet.bg
 
+import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.bg.proto.UrlTest
 import io.nekohasekai.sagernet.database.DataStore
@@ -45,18 +46,21 @@ object Balancer {
      * Приводит тикер в состояние, соответствующее настройке.
      * Вызывается при включении/выключении карточки и при старте приложения.
      */
-    fun refreshState() {
+    fun refreshState(pickBest: Boolean = false) {
         runOnDefaultDispatcher {
-            if (DataStore.balancerActive) start() else stop()
+            if (DataStore.balancerActive) start(pickBest) else stop()
         }
     }
 
-    private fun start() {
-        if (tickerJob?.isActive == true) return
+    private fun start(pickBest: Boolean = false) {
+        if (tickerJob?.isActive == true) {
+            if (pickBest) runOnDefaultDispatcher { runProbe(forceBest = true) }
+            return
+        }
         tickerJob = scope.launch {
-            // при включении — немедленная проверка и наведение порядка:
-            // основной на контакт, запасной держится наготове
-            runProbe()
+            // при включении — немедленная проверка и выбор лучшего рабочего;
+            // дальше тикер только поддерживает уже выбранный сервер.
+            runProbe(forceBest = pickBest)
             while (isActive) {
                 delay(INTERVAL_MS)
                 if (!DataStore.balancerActive) break
@@ -70,7 +74,7 @@ object Balancer {
         tickerJob = null
     }
 
-    private suspend fun runProbe() {
+    private suspend fun runProbe(forceBest: Boolean = false) {
         if (DataStore.runningTest) return
         if (!probeAccess.tryLock()) return
         try {
@@ -86,9 +90,16 @@ object Balancer {
                         val profile = queue.poll() ?: break
                         profile.status = 0
                         try {
-                            profile.ping = urlTest.doTest(profile)
-                            profile.status = 1
-                            profile.error = null
+                            val result = urlTest.doTest(profile)
+                            if (result < 0) {
+                                profile.status = 2
+                                profile.ping = 0
+                                profile.error = SagerNet.application.getString(R.string.no_ping)
+                            } else {
+                                profile.ping = result
+                                profile.status = 1
+                                profile.error = null
+                            }
                         } catch (e: PluginManager.PluginNotFoundException) {
                             profile.status = 2
                             profile.error = e.readableMessage
@@ -109,7 +120,7 @@ object Balancer {
             // карточки серверов перечитают статусы из базы
             profiles.map { it.groupId }.distinct().forEach { GroupManager.postReload(it) }
 
-            maintain(profiles)
+            maintain(profiles, forceBest = forceBest)
         } finally {
             DataStore.runningTest = false
             probeAccess.unlock()
@@ -126,7 +137,10 @@ object Balancer {
      * подключение переключается на тот запасной, что держится, и вместо
      * него выбирается новый.
      */
-    private suspend fun maintain(profiles: List<io.nekohasekai.sagernet.database.ProxyEntity>) {
+    private suspend fun maintain(
+        profiles: List<io.nekohasekai.sagernet.database.ProxyEntity>,
+        forceBest: Boolean = false,
+    ) {
         if (!DataStore.balancerActive) return
 
         val mainId = DataStore.selectedProxy
@@ -138,14 +152,19 @@ object Balancer {
         }
         val backup = profiles.find { it.id == backupId }
 
-        val mainAlive = main != null && main.status == 1
+        val mainAlive = !forceBest && main != null && main.status == 1
 
         if (!mainAlive) {
-            // Основной отключился — переключаемся на держимый запасной.
-            val target = backup?.takeIf { it.status == 1 }
-                ?: profiles.filter { it.status == 1 && it.id != mainId }
-                    .minByOrNull { it.ping }
-                ?: return
+            // Основной отключился (или «Выбери за меня» только что включён) —
+            // переключаемся на лучший рабочий, при включении это и есть
+            // немедленный выбор, а не ожидание смерти текущего сервера.
+            val target = if (forceBest) {
+                profiles.filter { it.status == 1 }.minByOrNull { it.ping }
+            } else {
+                backup?.takeIf { it.status == 1 }
+                    ?: profiles.filter { it.status == 1 && it.id != mainId }
+                        .minByOrNull { it.ping }
+            } ?: return
             switchTo(target, previousId = mainId)
             // Основным стал бывший запасной — выбираем новый запасной.
             pickBackup(profiles, excludeId = target.id)

@@ -117,8 +117,20 @@ object DataStore : OnPreferenceDataStoreChangeListener {
 
     var globalCustomConfig by configurationStore.string(Key.GLOBAL_CUSTOM_CONFIG) { "" }
 
-    var remoteDns by configurationStore.string(Key.REMOTE_DNS) { "https://dns.google/dns-query" }
+    // Идентификатор устройства для панелей подписок (Happ/INCY): генерируется
+    // один раз и переиспользуется, чтобы панель видела постоянного клиента.
+    
+
+    var remoteDns by configurationStore.string(Key.REMOTE_DNS) { "https://223.5.5.5/dns-query" }
     var directDns by configurationStore.string(Key.DIRECT_DNS) { "https://223.5.5.5/dns-query" }
+
+    // Гоппер VPN: автоматический выбор рабочего DNS. Резолвер проверяется
+    // на сети до подключения и сохраняется, чтобы ядро не пыталось ходить
+    // в недоступный dns.google при разборе endpoint'ов AWG.
+    var dnsAuto by configurationStore.boolean(Key.DNS_AUTO) { true }
+    var dnsAutoSelected by configurationStore.string(Key.DNS_AUTO_SELECTED) { "" }
+    var dnsAutoCheckedAt by configurationStore.long(Key.DNS_AUTO_CHECKED_AT) { 0L }
+
     var enableDnsRouting by configurationStore.boolean(Key.ENABLE_DNS_ROUTING) { true }
     var enableFakeDns by configurationStore.boolean(Key.ENABLE_FAKEDNS) { true }
 
@@ -260,6 +272,13 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var subscriptionDeduplication by profileCacheStore.boolean(Key.SUBSCRIPTION_DEDUPLICATION)
     var subscriptionUpdateWhenConnectedOnly by profileCacheStore.boolean(Key.SUBSCRIPTION_UPDATE_WHEN_CONNECTED_ONLY)
     var subscriptionUserAgent by profileCacheStore.string(Key.SUBSCRIPTION_USER_AGENT)
+    var subscriptionHwid by configurationStore.string(Key.SUBSCRIPTION_HWID) { "" }
+
+    /**
+     * Amnezia Premium: постоянный id установки для шлюза. По нему сервер
+     * обновляет тот же слот устройства, а не выдаёт новый.
+     */
+    var amneziaInstallationUuid by configurationStore.string(Key.AMNEZIA_INSTALLATION_UUID) { "" }
     var subscriptionAutoUpdate by profileCacheStore.boolean(Key.SUBSCRIPTION_AUTO_UPDATE)
     var subscriptionAutoUpdateDelayHours by profileCacheStore.stringToInt(Key.SUBSCRIPTION_AUTO_UPDATE_DELAY_HOURS) { 24 }
 

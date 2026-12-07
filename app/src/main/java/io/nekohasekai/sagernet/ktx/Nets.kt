@@ -76,4 +76,10 @@ fun mkPort(): Int {
     return port
 }
 
-const val USER_AGENT = "GopperVPN/Android/" + BuildConfig.VERSION_NAME + " (Prefer ClashMeta Format)"
+/** Подписки: сервисы узнают клиента по этой строке. */
+/** Подписки: сервисы узнают клиента по этой строке. */
+const val USER_AGENT = "INCY/4.0.3/android (INSY)"
+
+
+/** Подписки с конфигами Amnezia в формате vpn://. */
+const val AMNEZIA_USER_AGENT = "AmneziaVPN/" + BuildConfig.VERSION_NAME + " (vpn://)"
