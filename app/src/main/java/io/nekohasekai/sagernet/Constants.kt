@@ -161,6 +161,9 @@ object Key {
     /** Amnezia Premium: выбранная страна. */
     const val AMNEZIA_COUNTRY = "amneziaCountry"
 
+    /** Amnezia Premium: id установки на каждую страну. */
+    const val AMNEZIA_INSTALLATION_UUIDS = "amneziaInstallationUuids"
+
     const val SUBSCRIPTION_AUTO_UPDATE = "subscriptionAutoUpdate"
     const val SUBSCRIPTION_AUTO_UPDATE_DELAY_HOURS = "subscriptionAutoUpdateDelayHours"
     const val SUBSCRIPTION_GLOBAL_AUTO_UPDATE = "subscriptionGlobalAutoUpdate"

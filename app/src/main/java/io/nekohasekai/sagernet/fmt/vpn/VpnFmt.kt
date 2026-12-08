@@ -154,7 +154,7 @@ object VpnFmt {
             premiumCache.remove(key)
         }
         val conf = try {
-            Libcore.premiumConfigFor(link, premiumInstallationUuid(), country)
+            Libcore.premiumConfigFor(link, premiumInstallationUuid(country), country)
         } catch (e: Exception) {
             throw premiumError(e)
         }
@@ -199,14 +199,47 @@ object VpnFmt {
         return root.optJSONObject("auth_data")?.optString("api_key").orEmpty().isNotBlank()
     }
 
-    /** Постоянный id установки: шлюз обновляет по нему тот же слот. */
-    private fun premiumInstallationUuid(): String {
-        val saved = DataStore.amneziaInstallationUuid
-        if (saved.isNotBlank()) return saved
+    /**
+     * Постоянный id установки на каждую страну.
+     *
+     * Шлюз обновляет слот по uuid: повторный импорт той же страны должен
+     * попасть в тот же слот (обновление), а другая страна — в свой. Если
+     * держать один uuid на всё, второй профиль перезаписывает ключ первого
+     * и тот перестаёт работать.
+     */
+    private fun premiumInstallationUuid(country: String): String {
+        val slot = country.ifBlank { "auto" }
+        val saved = DataStore.amneziaInstallationUuids
+        val map = parseUuidMap(saved)
+        map[slot]?.takeIf { it.isNotBlank() }?.let { return it }
+
+        // Старый единственный uuid переносим в слот "auto", чтобы уже
+        // импортированный профиль без страны остался рабочим.
+        val legacy = DataStore.amneziaInstallationUuid
+        if (legacy.isNotBlank() && !map.containsKey("auto")) {
+            map["auto"] = legacy
+            if (slot == "auto") return legacy
+        }
+
         val uuid = java.util.UUID.randomUUID().toString()
-        DataStore.amneziaInstallationUuid = uuid
+        map[slot] = uuid
+        DataStore.amneziaInstallationUuids = formatUuidMap(map)
         return uuid
     }
+
+    private fun parseUuidMap(raw: String): MutableMap<String, String> {
+        val map = mutableMapOf<String, String>()
+        if (raw.isBlank()) return map
+        for (entry in raw.split(';')) {
+            val idx = entry.indexOf(':')
+            if (idx <= 0) continue
+            map[entry.substring(0, idx)] = entry.substring(idx + 1)
+        }
+        return map
+    }
+
+    private fun formatUuidMap(map: Map<String, String>): String =
+        map.entries.joinToString(";") { "${it.key}:${it.value}" }
 
     /** BASE64URL/BASE64, с или без padding — без android.util.Base64. */
     private fun decodeBase64Url(input: String): ByteArray {

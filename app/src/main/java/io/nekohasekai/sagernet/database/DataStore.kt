@@ -282,6 +282,9 @@ object DataStore : OnPreferenceDataStoreChangeListener {
 
     /** Amnezia Premium: выбранная страна (код шлюза, например "de"). */
     var amneziaCountry by configurationStore.string(Key.AMNEZIA_COUNTRY) { "" }
+
+    /** Amnezia Premium: id установки на страну ("ru:uuid;de:uuid"). */
+    var amneziaInstallationUuids by configurationStore.string(Key.AMNEZIA_INSTALLATION_UUIDS) { "" }
     var subscriptionAutoUpdate by profileCacheStore.boolean(Key.SUBSCRIPTION_AUTO_UPDATE)
     var subscriptionAutoUpdateDelayHours by profileCacheStore.stringToInt(Key.SUBSCRIPTION_AUTO_UPDATE_DELAY_HOURS) { 24 }
 
