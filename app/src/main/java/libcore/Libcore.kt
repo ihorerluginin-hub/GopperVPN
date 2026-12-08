@@ -219,6 +219,15 @@ object Libcore {
     fun premiumConfig(link: String, installationUUID: String): String =
         Gopper.fetchPremiumConfig(link, installationUUID)
 
+    /** Конфиг для выбранной страны: код из [premiumCountries]. */
+    @JvmStatic
+    fun premiumConfigFor(link: String, installationUUID: String, country: String): String =
+        Gopper.fetchPremiumConfigFor(link, installationUUID, country)
+
+    /** Страны подписки: JSON [{"code","name","protocols"}]. */
+    @JvmStatic
+    fun premiumCountries(link: String): String = Gopper.premiumCountries(link)
+
     @JvmStatic
     fun unxz(src: String, dst: String) {
         val err = ensureCore()?.unxz(src, dst).orEmpty()

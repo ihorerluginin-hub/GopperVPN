@@ -661,4 +661,5 @@
     <string name="awg_content_padding" translatable="false">ContentPaddingAddition</string>
     <string name="awg_random_trailers" translatable="false">RandomTrailers</string>
     <string name="awg_disable_cookies" translatable="false">DisableCookies</string>
+    <string name="premium_country_title">Server country</string>
 </resources>

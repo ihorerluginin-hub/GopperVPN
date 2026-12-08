@@ -279,6 +279,9 @@ object DataStore : OnPreferenceDataStoreChangeListener {
      * обновляет тот же слот устройства, а не выдаёт новый.
      */
     var amneziaInstallationUuid by configurationStore.string(Key.AMNEZIA_INSTALLATION_UUID) { "" }
+
+    /** Amnezia Premium: выбранная страна (код шлюза, например "de"). */
+    var amneziaCountry by configurationStore.string(Key.AMNEZIA_COUNTRY) { "" }
     var subscriptionAutoUpdate by profileCacheStore.boolean(Key.SUBSCRIPTION_AUTO_UPDATE)
     var subscriptionAutoUpdateDelayHours by profileCacheStore.stringToInt(Key.SUBSCRIPTION_AUTO_UPDATE_DELAY_HOURS) { 24 }
 

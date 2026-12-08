@@ -381,6 +381,9 @@ class ConfigurationFragment @JvmOverloads constructor(
                             requireContext().contentResolver.openInputStream(file)!!.use {
                                 it.bufferedReader().readText()
                             }
+                        if (!askPremiumCountryIfNeeded(requireActivity(), fileText)) {
+                            return@runOnDefaultDispatcher
+                        }
                         RawUpdater.parseRaw(fileText, fileName ?: "")
                             ?.let { pl -> proxies.addAll(pl) }
                     }
@@ -423,6 +426,8 @@ class ConfigurationFragment @JvmOverloads constructor(
      * clipboard import and by the QR-image import.
      */
     private suspend fun handleImportText(text: String) {
+        // Amnezia Premium: сначала страна, потом конфиг со шлюза.
+        if (!askPremiumCountryIfNeeded(requireActivity(), text)) return
         try {
             val proxies = RawUpdater.parseRaw(text)
             if (proxies.isNullOrEmpty()) {

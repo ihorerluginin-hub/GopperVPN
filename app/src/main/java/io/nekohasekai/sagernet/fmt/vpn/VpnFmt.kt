@@ -96,9 +96,47 @@ object VpnFmt {
      * Вызывается только с фонового потока (импорт/обновление подписки).
      */
     private fun parsePremium(link: String, rootName: String?): List<AbstractBean> {
-        val beans = premiumBeans(link)
-        val name = rootName?.takeIf { it.isNotBlank() } ?: "Amnezia Premium"
+        val country = DataStore.amneziaCountry
+        val beans = premiumBeans(link, country)
+        val name = premiumProfileName(rootName, country)
         return beans.map { it.clone().apply { this.name = name } }
+    }
+
+    /** Имя профиля: страна видна, иначе несколько импортов не отличить. */
+    private fun premiumProfileName(rootName: String?, country: String): String {
+        val base = rootName?.takeIf { it.isNotBlank() } ?: "Amnezia Premium"
+        if (country.isBlank()) return base
+        val name = countryName(country)
+        return if (name.isBlank()) base else "$base · $name"
+    }
+
+    /** Человеческое имя страны по коду из списка шлюза. */
+    fun countryName(code: String): String = countryNames[code] ?: code.uppercase()
+
+    /** Коды стран для диалога; кэш на процесс, список меняется редко. */
+    @Volatile
+    private var cachedCountries: List<Pair<String, String>>? = null
+
+    @Volatile
+    private var countryNames: Map<String, String> = emptyMap()
+
+    fun premiumCountryList(link: String): List<Pair<String, String>> {
+        cachedCountries?.let { return it }
+        val raw = Libcore.premiumCountries(link)
+        val list = mutableListOf<Pair<String, String>>()
+        val names = mutableMapOf<String, String>()
+        val array = JSONArray(raw)
+        for (i in 0 until array.length()) {
+            val item = array.optJSONObject(i) ?: continue
+            val code = item.optString("code")
+            if (code.isBlank()) continue
+            val name = item.optString("name").ifBlank { code.uppercase() }
+            list.add(code to name)
+            names[code] = name
+        }
+        countryNames = names
+        cachedCountries = list
+        return list
     }
 
     // Разбор одной и той же ссылки идёт по нескольким путям (base64 и
@@ -108,20 +146,21 @@ object VpnFmt {
     private const val PREMIUM_CACHE_TTL_MS = 60_000L
 
     @Synchronized
-    private fun premiumBeans(link: String): List<AbstractBean> {
+    private fun premiumBeans(link: String, country: String): List<AbstractBean> {
         val now = System.currentTimeMillis()
-        premiumCache[link]?.let { (at, beans) ->
+        val key = "$link|$country"
+        premiumCache[key]?.let { (at, beans) ->
             if (now - at < PREMIUM_CACHE_TTL_MS) return beans
-            premiumCache.remove(link)
+            premiumCache.remove(key)
         }
         val conf = try {
-            Libcore.premiumConfig(link, premiumInstallationUuid())
+            Libcore.premiumConfigFor(link, premiumInstallationUuid(), country)
         } catch (e: Exception) {
             throw premiumError(e)
         }
         val beans = parseAwgConf(conf)
         premiumCache.clear()
-        premiumCache[link] = now to beans
+        premiumCache[key] = now to beans
         return beans
     }
 
