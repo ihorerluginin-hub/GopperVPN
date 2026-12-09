@@ -171,12 +171,23 @@ class AwgSettingsActivity : ProfileSettingsActivity<AwgBean>() {
                 copyAwgNetworkFields(fresh, bean)
                 // Имя обновляем, только если пользователь его не переименовал.
                 if (bean.name.isBlank() || bean.name.startsWith("Amnezia Premium")) {
-                    bean.name = "Amnezia Premium · ${VpnFmt.countryName(code)}"
+                    bean.name = "Amnezia Premium · ${VpnFmt.countryName(bean.premiumCountry)}"
                 }
-                DataStore.amneziaCountry = code
                 pbm.writeToCacheAll(bean)
                 DataStore.dirty = true
-                onMainDispatcher { onDone() }
+                onMainDispatcher {
+                    // Поля сервера/порта/ключей читают значения из кэша при
+                    // создании экрана, поэтому экран пересоздаём: иначе
+                    // остались бы старые значения.
+                    fragment.parentFragmentManager.beginTransaction()
+                        .replace(
+                            R.id.settings,
+                            (fragment.requireActivity() as ProfileSettingsActivity<*>)
+                                .newPreferenceFragment(),
+                        )
+                        .commit()
+                    onDone()
+                }
             } catch (e: Exception) {
                 onMainDispatcher {
                     Toast.makeText(

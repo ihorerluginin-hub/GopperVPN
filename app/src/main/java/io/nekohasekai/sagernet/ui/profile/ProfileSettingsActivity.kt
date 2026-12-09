@@ -150,7 +150,12 @@ abstract class ProfileSettingsActivity<T : AbstractBean>(
 
     }
 
-    val child by lazy { supportFragmentManager.findFragmentById(R.id.settings) as MyPreferenceFragmentCompat }
+    /** Текущий фрагмент настроек. Может смениться при пересоздании экрана. */
+    val child: MyPreferenceFragmentCompat
+        get() = supportFragmentManager.findFragmentById(R.id.settings) as MyPreferenceFragmentCompat
+
+    /** Новый фрагмент настроек: перечитывает значения профиля с нуля. */
+    fun newPreferenceFragment(): PreferenceFragmentCompat = MyPreferenceFragmentCompat()
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.profile_config_menu, menu)

@@ -96,19 +96,37 @@ object VpnFmt {
      *
      * Вызывается только с фонового потока (импорт/обновление подписки).
      */
+    /**
+     * Ответ шлюза: готовый .conf и страна, которую он реально выдал.
+     * Страну берём из ответа, а не из запроса: шлюз может подменить сервер.
+     */
+    private data class PremiumAnswer(
+        val config: String,
+        val country: String,
+        val countryName: String,
+    )
+
+    private fun premiumAnswer(raw: String): PremiumAnswer {
+        val json = JSONObject(raw)
+        return PremiumAnswer(
+            config = json.optString("config"),
+            country = json.optString("country"),
+            countryName = json.optString("countryName"),
+        )
+    }
+
     private fun parsePremium(link: String, rootName: String?): List<AbstractBean> {
-        val country = DataStore.amneziaCountry
-        val uuid = premiumInstallationUuid(country)
-        val beans = premiumBeans(link, country, uuid)
-        // Запоминаем слот: повторный импорт этой страны обновит его.
-        rememberCountryUuid(country, uuid)
-        val name = premiumProfileName(rootName, country)
-        return beans.map {
+        // При импорте страну не навязываем: шлюз берёт её из ключа.
+        val uuid = premiumInstallationUuid(link)
+        val answer = premiumBeans(link, "", uuid)
+        rememberSubscriptionUuid(link, uuid)
+        val name = premiumProfileName(rootName, answer.country, answer.countryName)
+        return answer.beans.map {
             it.clone().apply {
                 this.name = name
                 if (this is AwgBean) {
                     premiumKey = link
-                    premiumCountry = country
+                    premiumCountry = answer.country
                     premiumInstallationUuid = uuid
                 }
             }
@@ -128,36 +146,46 @@ object VpnFmt {
         country: String,
         installationUuid: String = "",
     ): AwgBean {
-        val uuid = installationUuid.ifBlank { premiumInstallationUuid(country) }
-        val conf = try {
-            Libcore.premiumConfigFor(link, uuid, country)
+        val uuid = installationUuid.ifBlank { premiumInstallationUuid(link) }
+        val answer = try {
+            premiumAnswer(Libcore.premiumConfigFor(link, uuid, country))
         } catch (e: Exception) {
             throw premiumError(e)
         }
-        val bean = parseAwgConf(conf).firstOrNull()
+        val bean = parseAwgConf(answer.config).firstOrNull()
             ?: error("Amnezia: в ответе нет конфига")
         bean.premiumKey = link
-        bean.premiumCountry = country
+        bean.premiumCountry = answer.country.ifBlank { country }
         bean.premiumInstallationUuid = uuid
-        // Слот теперь принадлежит этой стране: повторный импорт той же
-        // страны должен попасть в него, а не просить новый.
-        rememberCountryUuid(country, uuid)
+        // Слот принадлежит подписке: запоминаем, чтобы следующий импорт
+        // того же ключа обновил его, а не просил новый.
+        rememberSubscriptionUuid(link, uuid)
         return bean
     }
 
+    private data class PremiumBeans(
+        val beans: List<AbstractBean>,
+        val country: String,
+        val countryName: String,
+    )
+
     @Synchronized
-    private fun rememberCountryUuid(country: String, uuid: String) {
-        if (country.isBlank() || uuid.isBlank()) return
+    private fun rememberSubscriptionUuid(link: String, uuid: String) {
+        if (link.isBlank() || uuid.isBlank()) return
         val map = parseUuidMap(DataStore.amneziaInstallationUuids)
-        map[country] = uuid
+        map[subscriptionScope(link)] = uuid
         DataStore.amneziaInstallationUuids = formatUuidMap(map)
     }
 
     /** Имя профиля: страна видна, иначе несколько импортов не отличить. */
-    private fun premiumProfileName(rootName: String?, country: String): String {
+    private fun premiumProfileName(
+        rootName: String?,
+        country: String,
+        countryNameFromGateway: String = "",
+    ): String {
         val base = rootName?.takeIf { it.isNotBlank() } ?: "Amnezia Premium"
         if (country.isBlank()) return base
-        val name = countryName(country)
+        val name = countryNameFromGateway.ifBlank { countryName(country) }
         return if (name.isBlank()) base else "$base · $name"
     }
 
@@ -202,23 +230,27 @@ object VpnFmt {
     // Разбор одной и той же ссылки идёт по нескольким путям (base64 и
     // сырой текст), а шлюз на повторный запрос может ответить ошибкой.
     // Короткий кэш убирает лишние запросы и не даёт затереть результат.
-    private val premiumCache = LinkedHashMap<String, Pair<Long, List<AbstractBean>>>()
+    private val premiumCache = LinkedHashMap<String, Pair<Long, PremiumBeans>>()
     private const val PREMIUM_CACHE_TTL_MS = 60_000L
 
     @Synchronized
-    private fun premiumBeans(link: String, country: String, uuid: String): List<AbstractBean> {
+    private fun premiumBeans(link: String, country: String, uuid: String): PremiumBeans {
         val now = System.currentTimeMillis()
         val key = "$link|$country|$uuid"
         premiumCache[key]?.let { (at, beans) ->
             if (now - at < PREMIUM_CACHE_TTL_MS) return beans
             premiumCache.remove(key)
         }
-        val conf = try {
-            Libcore.premiumConfigFor(link, uuid, country)
+        val answer = try {
+            premiumAnswer(Libcore.premiumConfigFor(link, uuid, country))
         } catch (e: Exception) {
             throw premiumError(e)
         }
-        val beans = parseAwgConf(conf)
+        val beans = PremiumBeans(
+            parseAwgConf(answer.config),
+            answer.country,
+            answer.countryName,
+        )
         premiumCache.clear()
         premiumCache[key] = now to beans
         return beans
@@ -260,25 +292,24 @@ object VpnFmt {
     }
 
     /**
-     * Постоянный id установки на каждую страну.
+     * Постоянный id установки на каждую подписку.
      *
-     * Шлюз обновляет слот по uuid: повторный импорт той же страны должен
-     * попасть в тот же слот (обновление), а другая страна — в свой. Если
-     * держать один uuid на всё, второй профиль перезаписывает ключ первого
-     * и тот перестаёт работать.
+     * Шлюз держит слот по uuid: один uuid = одно устройство. Поэтому uuid
+     * привязан к ключу подписки (api_key), а не к стране — иначе два разных
+     * ключа Premium делили бы один слот и затирали друг друга. Внутри одной
+     * подписки uuid один, и смена страны обновляет тот же слот.
      */
-    fun installationUuidFor(country: String): String = premiumInstallationUuid(country)
+    fun installationUuidFor(country: String): String = premiumInstallationUuid("")
 
-    private fun premiumInstallationUuid(country: String): String {
-        val slot = country.ifBlank { "auto" }
-        val saved = DataStore.amneziaInstallationUuids
-        val map = parseUuidMap(saved)
+    private fun premiumInstallationUuid(link: String): String {
+        val slot = subscriptionScope(link)
+        val map = parseUuidMap(DataStore.amneziaInstallationUuids)
         map[slot]?.takeIf { it.isNotBlank() }?.let { return it }
 
-        // Старый единственный uuid переносим в слот "auto", чтобы уже
-        // импортированный профиль без страны остался рабочим.
+        // Старый единственный uuid переносим в "auto", чтобы уже
+        // импортированный профиль остался рабочим.
         val legacy = DataStore.amneziaInstallationUuid
-        if (legacy.isNotBlank() && !map.containsKey("auto")) {
+        if (legacy.isNotBlank() && map.isEmpty()) {
             map["auto"] = legacy
             if (slot == "auto") return legacy
         }
@@ -287,6 +318,23 @@ object VpnFmt {
         map[slot] = uuid
         DataStore.amneziaInstallationUuids = formatUuidMap(map)
         return uuid
+    }
+
+    /**
+     * Ключ слота: короткий хэш api_key подписки. Разные подписки получают
+     * разные слоты, один и тот же ключ всегда попадает в свой.
+     */
+    private fun subscriptionScope(link: String): String {
+        if (link.isBlank()) return "auto"
+        val apiKey = runCatching {
+            val body = link.removePrefix("vpn://").substringBefore('#')
+            val text = decodeToText(decodeBase64Url(body.filter { !it.isWhitespace() }))
+            JSONObject(text).optJSONObject("auth_data")?.optString("api_key").orEmpty()
+        }.getOrDefault("")
+        val source = apiKey.ifBlank { link }
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(source.toByteArray())
+        return "k" + digest.take(8).joinToString("") { "%02x".format(it) }
     }
 
     private fun parseUuidMap(raw: String): MutableMap<String, String> {
