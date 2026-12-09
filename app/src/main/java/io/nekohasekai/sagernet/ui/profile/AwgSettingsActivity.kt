@@ -1,11 +1,19 @@
 package io.nekohasekai.sagernet.ui.profile
 
 import android.os.Bundle
+import android.widget.Toast
 import androidx.preference.EditTextPreference
+import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.nekohasekai.sagernet.R
+import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.preference.EditTextPreferenceModifiers
 import io.nekohasekai.sagernet.fmt.awg.AwgBean
+import io.nekohasekai.sagernet.fmt.vpn.VpnFmt
+import io.nekohasekai.sagernet.ktx.onMainDispatcher
+import io.nekohasekai.sagernet.ktx.readableMessage
+import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
 import moe.matsuri.nb4a.proxy.PreferenceBinding
 import moe.matsuri.nb4a.proxy.PreferenceBindingManager
 import moe.matsuri.nb4a.proxy.Type
@@ -89,6 +97,131 @@ class AwgSettingsActivity : ProfileSettingsActivity<AwgBean>() {
             (it.preference as EditTextPreference)
                 .setOnBindEditTextListener(EditTextPreferenceModifiers.Number)
         }
+
+        setupPremiumCountry(this)
+    }
+
+    /**
+     * Amnezia Premium: страна сервера меняется уже после импорта — конфиг
+     * перевыпускается по сохранённому в профиле ключу.
+     */
+    private fun setupPremiumCountry(fragment: PreferenceFragmentCompat) {
+        val pref = fragment.findPreference<Preference>("premiumCountry") ?: return
+        val entity = (fragment.requireActivity() as ProfileSettingsActivity<*>).proxyEntity
+        val bean = entity?.let { runCatching { it.requireBean() as? AwgBean }.getOrNull() }
+        if (bean == null || bean.premiumKey.isBlank()) {
+            pref.isVisible = false
+            return
+        }
+
+        fun refreshSummary() {
+            pref.summary = if (bean.premiumCountry.isBlank()) {
+                fragment.getString(R.string.premium_country_none)
+            } else {
+                VpnFmt.countryName(bean.premiumCountry)
+            }
+        }
+        refreshSummary()
+
+        pref.setOnPreferenceClickListener {
+            runOnDefaultDispatcher {
+                val countries = try {
+                    VpnFmt.premiumCountryList(bean.premiumKey)
+                } catch (e: Exception) {
+                    onMainDispatcher {
+                        Toast.makeText(
+                            fragment.requireContext(), e.readableMessage, Toast.LENGTH_LONG
+                        ).show()
+                    }
+                    return@runOnDefaultDispatcher
+                }
+                onMainDispatcher {
+                    MaterialAlertDialogBuilder(fragment.requireContext())
+                        .setTitle(R.string.premium_country_title)
+                        .setItems(countries.map { it.second }.toTypedArray()) { _, which ->
+                            applyPremiumCountry(bean, countries[which].first, fragment) {
+                                refreshSummary()
+                            }
+                        }
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .show()
+                }
+            }
+            true
+        }
+    }
+
+    /** Перевыпуск конфига под выбранную страну и запись в профиль. */
+    private fun applyPremiumCountry(
+        bean: AwgBean,
+        code: String,
+        fragment: PreferenceFragmentCompat,
+        onDone: () -> Unit,
+    ) {
+        runOnDefaultDispatcher {
+            try {
+                val fresh = VpnFmt.premiumConfigForCountry(
+                    bean.premiumKey,
+                    code,
+                    bean.premiumInstallationUuid.ifBlank {
+                        // Старые профили: uuid лежал только в карте по стране.
+                        VpnFmt.installationUuidFor(bean.premiumCountry)
+                    },
+                )
+                copyAwgNetworkFields(fresh, bean)
+                // Имя обновляем, только если пользователь его не переименовал.
+                if (bean.name.isBlank() || bean.name.startsWith("Amnezia Premium")) {
+                    bean.name = "Amnezia Premium · ${VpnFmt.countryName(code)}"
+                }
+                DataStore.amneziaCountry = code
+                pbm.writeToCacheAll(bean)
+                DataStore.dirty = true
+                onMainDispatcher { onDone() }
+            } catch (e: Exception) {
+                onMainDispatcher {
+                    Toast.makeText(
+                        fragment.requireContext(), e.readableMessage, Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+    }
+
+    /**
+     * Переносит сетевые поля нового конфига в редактируемый профиль.
+     * Имя, ключ подписки и пользовательские JSON остаются как были.
+     */
+    private fun copyAwgNetworkFields(from: AwgBean, to: AwgBean) {
+        to.serverAddress = from.serverAddress
+        to.serverPort = from.serverPort
+        to.localAddress = from.localAddress
+        to.privateKey = from.privateKey
+        to.peerPublicKey = from.peerPublicKey
+        to.peerPreSharedKey = from.peerPreSharedKey
+        to.mtu = from.mtu
+        to.persistentKeepaliveInterval = from.persistentKeepaliveInterval
+        to.junkCount = from.junkCount
+        to.junkMin = from.junkMin
+        to.junkMax = from.junkMax
+        to.initPadding = from.initPadding
+        to.responsePadding = from.responsePadding
+        to.cookiePadding = from.cookiePadding
+        to.transportPadding = from.transportPadding
+        to.initHeader = from.initHeader
+        to.responseHeader = from.responseHeader
+        to.cookieHeader = from.cookieHeader
+        to.transportHeader = from.transportHeader
+        to.signature1 = from.signature1
+        to.signature2 = from.signature2
+        to.signature3 = from.signature3
+        to.signature4 = from.signature4
+        to.signature5 = from.signature5
+        to.headerProtectionKey = from.headerProtectionKey
+        to.contentPaddingAddition = from.contentPaddingAddition
+        to.randomTrailers = from.randomTrailers
+        to.disableCookies = from.disableCookies
+        to.premiumCountry = from.premiumCountry
+        to.premiumInstallationUuid = from.premiumInstallationUuid
     }
 
 }

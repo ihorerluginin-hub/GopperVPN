@@ -7,6 +7,10 @@
         app:useSimpleSummaryProvider="true" />
 
     <PreferenceCategory app:title="@string/proxy_cat">
+        <Preference
+            app:key="premiumCountry"
+            app:icon="@drawable/ic_maps_directions_boat"
+            app:title="@string/premium_country_title" />
         <EditTextPreference
             app:icon="@drawable/ic_hardware_router"
             app:key="serverAddress"

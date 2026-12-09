@@ -57,6 +57,21 @@ public class AwgBean extends AbstractBean {
     public Boolean randomTrailers;
     public Boolean disableCookies;
 
+    /**
+     * Amnezia Premium: исходный ключ `vpn://`, из которого получен конфиг.
+     * Нужен, чтобы потом перевыпустить конфиг под другую страну.
+     */
+    public String premiumKey;
+
+    /** Amnezia Premium: выбранная страна (код шлюза, "ru", "de", ...). */
+    public String premiumCountry;
+
+    /**
+     * Amnezia Premium: id установки, по которому шлюз выдал этот конфиг.
+     * Смена страны идёт с ним же, чтобы занять тот же слот, а не новый.
+     */
+    public String premiumInstallationUuid;
+
     @Override
     public void initializeDefaultValues() {
         super.initializeDefaultValues();
@@ -86,11 +101,15 @@ public class AwgBean extends AbstractBean {
         if (contentPaddingAddition == null) contentPaddingAddition = "";
         if (randomTrailers == null) randomTrailers = false;
         if (disableCookies == null) disableCookies = false;
+        if (premiumKey == null) premiumKey = "";
+        if (premiumCountry == null) premiumCountry = "";
+        if (premiumInstallationUuid == null) premiumInstallationUuid = "";
     }
 
     @Override
     public void serialize(ByteBufferOutput output) {
-        output.writeInt(1);
+        // 2: добавлены premiumKey/premiumCountry (Amnezia Premium).
+        output.writeInt(2);
         super.serialize(output);
         output.writeString(localAddress);
         output.writeString(privateKey);
@@ -118,6 +137,9 @@ public class AwgBean extends AbstractBean {
         output.writeString(contentPaddingAddition);
         output.writeBoolean(randomTrailers);
         output.writeBoolean(disableCookies);
+        output.writeString(premiumKey);
+        output.writeString(premiumCountry);
+        output.writeString(premiumInstallationUuid);
     }
 
     @Override
@@ -150,6 +172,11 @@ public class AwgBean extends AbstractBean {
         contentPaddingAddition = input.readString();
         randomTrailers = input.readBoolean();
         disableCookies = input.readBoolean();
+        if (version >= 2) {
+            premiumKey = input.readString();
+            premiumCountry = input.readString();
+            premiumInstallationUuid = input.readString();
+        }
     }
 
     @Override

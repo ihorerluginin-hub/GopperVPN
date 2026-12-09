@@ -547,4 +547,5 @@
 <string name="url_test">URL-тест</string>
 <string name="update_subscription">Обновить подписку</string>
 <string name="premium_country_title">Страна сервера</string>
+<string name="premium_country_none">Не выбрана</string>
 </resources>

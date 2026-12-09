@@ -249,8 +249,6 @@ class MainActivity : ThemedActivity(),
     }
 
     suspend fun importProfile(uri: Uri) {
-        // Amnezia Premium: страна выбирается до запроса конфига.
-        if (!askPremiumCountryIfNeeded(this, uri.toString())) return
         val profile = try {
             parseProxies(uri.toString()).getOrNull(0) ?: error(getString(R.string.no_proxies_found))
         } catch (e: Exception) {

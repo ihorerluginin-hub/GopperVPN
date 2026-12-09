@@ -3,6 +3,7 @@ package io.nekohasekai.sagernet.fmt.vpn
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.fmt.AbstractBean
 import io.nekohasekai.sagernet.fmt.DnsProbe
+import io.nekohasekai.sagernet.fmt.awg.AwgBean
 import io.nekohasekai.sagernet.fmt.awg.isAwgIni
 import io.nekohasekai.sagernet.fmt.awg.parseAwgConf
 import io.nekohasekai.sagernet.group.RawUpdater
@@ -97,9 +98,59 @@ object VpnFmt {
      */
     private fun parsePremium(link: String, rootName: String?): List<AbstractBean> {
         val country = DataStore.amneziaCountry
-        val beans = premiumBeans(link, country)
+        val uuid = premiumInstallationUuid(country)
+        val beans = premiumBeans(link, country, uuid)
+        // Запоминаем слот: повторный импорт этой страны обновит его.
+        rememberCountryUuid(country, uuid)
         val name = premiumProfileName(rootName, country)
-        return beans.map { it.clone().apply { this.name = name } }
+        return beans.map {
+            it.clone().apply {
+                this.name = name
+                if (this is AwgBean) {
+                    premiumKey = link
+                    premiumCountry = country
+                    premiumInstallationUuid = uuid
+                }
+            }
+        }
+    }
+
+    /**
+     * Перевыпуск конфига Premium под другую страну. Вызывается из настроек
+     * профиля: ключ хранится в самом профиле, поэтому выбор страны можно
+     * менять после импорта сколько угодно.
+     *
+     * installationUuid берём из профиля: шлюз обновляет слот по нему, и
+     * смена страны не занимает новый (лимит устройств не тратится).
+     */
+    fun premiumConfigForCountry(
+        link: String,
+        country: String,
+        installationUuid: String = "",
+    ): AwgBean {
+        val uuid = installationUuid.ifBlank { premiumInstallationUuid(country) }
+        val conf = try {
+            Libcore.premiumConfigFor(link, uuid, country)
+        } catch (e: Exception) {
+            throw premiumError(e)
+        }
+        val bean = parseAwgConf(conf).firstOrNull()
+            ?: error("Amnezia: в ответе нет конфига")
+        bean.premiumKey = link
+        bean.premiumCountry = country
+        bean.premiumInstallationUuid = uuid
+        // Слот теперь принадлежит этой стране: повторный импорт той же
+        // страны должен попасть в него, а не просить новый.
+        rememberCountryUuid(country, uuid)
+        return bean
+    }
+
+    @Synchronized
+    private fun rememberCountryUuid(country: String, uuid: String) {
+        if (country.isBlank() || uuid.isBlank()) return
+        val map = parseUuidMap(DataStore.amneziaInstallationUuids)
+        map[country] = uuid
+        DataStore.amneziaInstallationUuids = formatUuidMap(map)
     }
 
     /** Имя профиля: страна видна, иначе несколько импортов не отличить. */
@@ -111,7 +162,16 @@ object VpnFmt {
     }
 
     /** Человеческое имя страны по коду из списка шлюза. */
-    fun countryName(code: String): String = countryNames[code] ?: code.uppercase()
+    fun countryName(code: String): String {
+        if (code.isBlank()) return ""
+        countryNames[code]?.let { return it }
+        // Список стран мог ещё не загрузиться (например, при импорте):
+        // берём локализованное имя по ISO-коду.
+        val display = runCatching {
+            java.util.Locale("", code).displayCountry
+        }.getOrNull()
+        return display?.takeIf { it.isNotBlank() } ?: code.uppercase()
+    }
 
     /** Коды стран для диалога; кэш на процесс, список меняется редко. */
     @Volatile
@@ -146,15 +206,15 @@ object VpnFmt {
     private const val PREMIUM_CACHE_TTL_MS = 60_000L
 
     @Synchronized
-    private fun premiumBeans(link: String, country: String): List<AbstractBean> {
+    private fun premiumBeans(link: String, country: String, uuid: String): List<AbstractBean> {
         val now = System.currentTimeMillis()
-        val key = "$link|$country"
+        val key = "$link|$country|$uuid"
         premiumCache[key]?.let { (at, beans) ->
             if (now - at < PREMIUM_CACHE_TTL_MS) return beans
             premiumCache.remove(key)
         }
         val conf = try {
-            Libcore.premiumConfigFor(link, premiumInstallationUuid(country), country)
+            Libcore.premiumConfigFor(link, uuid, country)
         } catch (e: Exception) {
             throw premiumError(e)
         }
@@ -207,6 +267,8 @@ object VpnFmt {
      * держать один uuid на всё, второй профиль перезаписывает ключ первого
      * и тот перестаёт работать.
      */
+    fun installationUuidFor(country: String): String = premiumInstallationUuid(country)
+
     private fun premiumInstallationUuid(country: String): String {
         val slot = country.ifBlank { "auto" }
         val saved = DataStore.amneziaInstallationUuids
